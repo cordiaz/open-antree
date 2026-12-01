@@ -8,6 +8,7 @@ import { EventsModule } from './events/events.module.js';
 import { HealthModule } from './health/health.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { QueueModule } from './queue/queue.module.js';
+import { RateLimitModule } from './rate-limit/rate-limit.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 
@@ -20,6 +21,7 @@ import { ReportsModule } from './reports/reports.module.js';
     }),
     DatabaseModule,
     RedisModule,
+    RateLimitModule,
     HealthModule,
     AuthModule,
     QueueModule,

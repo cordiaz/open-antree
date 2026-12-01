@@ -1,8 +1,14 @@
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Behind reverse proxies on this machine (Caddy, and the Next.js /api
+  // rewrite) the client's address is in X-Forwarded-For. Trusting only
+  // loopback proxies makes request.ip the nearest non-local address, which a
+  // client can't spoof. Rate limits depend on it.
+  app.set('trust proxy', process.env.TRUST_PROXY ?? 'loopback');
   app.enableShutdownHooks();
   // Allow the web app to call the API from the browser.
   app.enableCors({ origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' });

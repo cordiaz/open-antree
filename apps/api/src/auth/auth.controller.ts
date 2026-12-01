@@ -12,6 +12,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 import type { Request, Response } from 'express';
+import { RateLimit, RateLimitGuard } from '../rate-limit/rate-limit.guard.js';
 import { AuthGuard, CurrentUser } from './auth.guard.js';
 import { AuthService, type AuthUser } from './auth.service.js';
 import {
@@ -47,6 +48,8 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(200)
+  @RateLimit('login')
+  @UseGuards(RateLimitGuard)
   async login(
     @Param('slug') slug: string,
     @Body() dto: LoginDto,

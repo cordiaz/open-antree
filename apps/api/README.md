@@ -160,6 +160,22 @@ Meta rejects templates that start or end with a variable, and a rejected templat
 
 Free-text drivers (`log`, `fonnte`) send the same wording, greeting the customer by name when given.
 
+## Rate limits
+
+Counted in Redis, so they hold across API instances. Each limit is per client IP and tenant; a request over the limit gets `429` with a `Retry-After` header.
+
+| Limit | Default | Setting |
+| --- | --- | --- |
+| Taking a ticket (`POST /tenants/:slug/tickets`) | 30 per 10 minutes | `TICKET_RATE_LIMIT` |
+| Logging in (`POST /tenants/:slug/auth/login`) | 20 per 15 minutes | `LOGIN_RATE_LIMIT` |
+| Unfinished tickets (waiting, called or being served) per WhatsApp number per day | 2 (`409` when exceeded) | `MAX_ACTIVE_TICKETS_PER_PHONE` |
+
+Set a value to `0` to turn that limit off. The ticket limit is generous because a kiosk, or customers on the shop's Wi-Fi, share one IP. Separately, an account is locked for 15 minutes after 5 wrong passwords.
+
+The client IP comes from `X-Forwarded-For`, trusting only proxies on the same machine (`TRUST_PROXY`, default `loopback`, passed to Express's `trust proxy`). That fits Caddy or nginx in front of Next.js on one server. If a proxy runs on another machine, set `TRUST_PROXY` to its address, or every client is counted as that proxy.
+
+If Redis is down the IP limits are skipped (logged) rather than blocking customers.
+
 ## Scripts
 
 | Script | Description |
