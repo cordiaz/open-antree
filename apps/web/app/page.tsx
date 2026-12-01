@@ -1,4 +1,19 @@
-export default function HomePage() {
+import { connection } from "next/server";
+
+// The tenant the demo buttons open. Defaults to the seed's tenant outside
+// production; in production set DEMO_TENANT to show them (empty hides them).
+function demoTenant() {
+  const value =
+    process.env.DEMO_TENANT ??
+    (process.env.NODE_ENV === "production" ? "" : "salon-mawar");
+  return value.trim();
+}
+
+export default async function HomePage() {
+  // Read DEMO_TENANT per request, not at build time.
+  await connection();
+  const demo = demoTenant();
+
   return (
     <main className="min-h-screen bg-slate-50">
       <section className="mx-auto flex min-h-screen max-w-6xl flex-col justify-center px-6 py-20">
@@ -17,28 +32,30 @@ export default function HomePage() {
             sistem antrian digital.
           </p>
 
-          <div className="mt-8 flex flex-wrap gap-4">
-            <a
-              href="/salon-mawar/queue"
-              className="rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700"
-            >
-              Coba Demo
-            </a>
+          {demo && (
+            <div className="mt-8 flex flex-wrap gap-4">
+              <a
+                href={`/${demo}/queue`}
+                className="rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700"
+              >
+                Coba Demo
+              </a>
 
-            <a
-              href="/salon-mawar/operator"
-              className="rounded-lg border border-slate-300 bg-white px-6 py-3 font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              Operator
-            </a>
+              <a
+                href={`/${demo}/operator`}
+                className="rounded-lg border border-slate-300 bg-white px-6 py-3 font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                Operator
+              </a>
 
-            <a
-              href="/salon-mawar/admin"
-              className="rounded-lg border border-slate-300 bg-white px-6 py-3 font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              Admin
-            </a>
-          </div>
+              <a
+                href={`/${demo}/admin`}
+                className="rounded-lg border border-slate-300 bg-white px-6 py-3 font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                Admin
+              </a>
+            </div>
+          )}
         </div>
 
         <div className="mt-16 grid gap-6 md:grid-cols-3">

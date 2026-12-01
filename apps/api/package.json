@@ -24,6 +24,7 @@
     "db:migrate": "tsx --env-file-if-exists=../../.env --env-file-if-exists=.env src/database/migrate.ts",
     "db:seed": "tsx --env-file-if-exists=../../.env --env-file-if-exists=.env src/database/seed.ts",
     "db:studio": "drizzle-kit studio",
+    "tenant:create": "tsx --env-file-if-exists=../../.env --env-file-if-exists=.env src/database/create-tenant.ts",
     "user:create": "tsx --env-file-if-exists=../../.env --env-file-if-exists=.env src/database/create-user.ts"
   },
   "dependencies": {

@@ -12,6 +12,22 @@ const DEMO_SLUG = 'salon-mawar';
 // Development only. Override with SEED_PASSWORD.
 const DEMO_PASSWORD = process.env.SEED_PASSWORD ?? 'antree-demo';
 const TIMEZONE = 'Asia/Jakarta';
+// `pnpm db:seed --remove` deletes the demo tenant and everything in it.
+const remove = process.argv.includes('--remove');
+
+// The default password is published in the README, so a production demo
+// needs its own.
+if (
+  !remove &&
+  process.env.NODE_ENV === 'production' &&
+  (process.env.SEED_PASSWORD ?? '').length < 8
+) {
+  console.error(
+    'Refusing to seed with the published demo password in production. ' +
+      'Set SEED_PASSWORD (at least 8 characters), or remove the demo with --remove.',
+  );
+  process.exit(1);
+}
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const db = drizzle(pool, { schema });
@@ -43,6 +59,20 @@ const between = (min: number, max: number) =>
   Math.round(min + random() * (max - min));
 
 try {
+  if (remove) {
+    const deleted = await db
+      .delete(schema.tenants)
+      .where(eq(schema.tenants.slug, DEMO_SLUG))
+      .returning({ id: schema.tenants.id });
+    console.log(
+      deleted.length
+        ? `Removed demo tenant "${DEMO_SLUG}" and all its data.`
+        : `No demo tenant "${DEMO_SLUG}" to remove.`,
+    );
+    await pool.end();
+    process.exit(0);
+  }
+
   await db.transaction(async (tx) => {
     await tx.delete(schema.tenants).where(eq(schema.tenants.slug, DEMO_SLUG));
 
