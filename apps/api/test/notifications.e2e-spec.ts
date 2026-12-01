@@ -71,7 +71,12 @@ describe('WhatsApp notifications (e2e, real database)', () => {
   const take = (customerPhone?: string, customerName?: string) =>
     request(app.getHttpServer())
       .post(`/tenants/${slug}/tickets`)
-      .send({ serviceId, customerPhone, customerName });
+      .send({
+        serviceId,
+        customerPhone,
+        customerName,
+        whatsappConsent: customerPhone ? true : undefined,
+      });
   const callNext = () =>
     admin.post(`/tenants/${slug}/counters/${counterId}/call-next`).expect(200);
   const complete = (ticketId: string) =>

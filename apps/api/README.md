@@ -42,7 +42,7 @@ All tenant endpoints are addressed by the tenant's `slug` and only ever touch th
 | GET | `/health` | `200` with `{ status: "ok", checks: { database, redis } }` when both are reachable, `503` naming the one that is down otherwise |
 | GET | `/tenants/:slug` | Tenant with its active branches, services and counters |
 | GET | `/tenants/:slug/queue?branchId=` | Public queue board per service: tickets being served, number waiting, rough wait estimate. Defaults to the tenant's first branch |
-| POST | `/tenants/:slug/tickets` | Take a ticket: `{ serviceId, customerName?, customerPhone? }` |
+| POST | `/tenants/:slug/tickets` | Take a ticket: `{ serviceId, customerName?, customerPhone?, whatsappConsent? }` (`whatsappConsent: true` is required with a number while notifications are on) |
 | GET | `/tenants/:slug/tickets/:ticketId` | Ticket status, people ahead and estimated wait |
 | GET | `/tenants/:slug/counters/:counterId` | Operator console: the counter's current ticket and the branch's waiting line |
 | POST | `/tenants/:slug/counters/:counterId/call-next` | Call the oldest waiting ticket to this counter (optional `{ serviceId }`). `409` if the counter is still handling a ticket; `{ ticket: null }` if nobody is waiting |
@@ -146,6 +146,7 @@ Messages are written to the `notifications` table in the same transaction that c
 - Network errors, rate limits and provider server errors are retried up to 5 attempts (30 s, 1 min, 2 min, ...). A rejected number, bad token or rejected template fails immediately.
 - A message that no longer applies is skipped instead of sent: a "near" message for a ticket that has been called, or a "called" message for a ticket already being served or more than 15 minutes old.
 - Numbers are stored as digits with country code (`0812-3456-7890` becomes `6281234567890`, using `PHONE_COUNTRY_CODE` for a leading 0). Public ticket responses only show a masked number (`••••7890`). Reports never include numbers.
+- **Consent and retention (UU PDP).** A number is only accepted with `whatsappConsent: true`; the customer page asks for it with a checkbox that says what the number is for and when it is deleted. Customers' names and numbers are deleted from tickets and from the message outbox `CUSTOMER_DATA_RETENTION_DAYS` (default 1, minimum 1) after the ticket was taken; the API checks hourly. Codes, times and message outcomes stay for reports. `GET /tenants/:slug` returns the period as `customerDataRetentionDays`.
 - The admin dashboard shows today's sent, pending and failed counts (`notifications` in `GET /tenants/:slug/stats`; `null` when off).
 
 Choose a provider with `WHATSAPP_DRIVER`:

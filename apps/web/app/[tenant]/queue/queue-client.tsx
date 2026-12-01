@@ -35,11 +35,14 @@ export function QueueClient({
   slug,
   initialQueue,
   whatsapp,
+  retentionDays,
 }: {
   slug: string;
   initialQueue: QueueBoard;
   // Offer WhatsApp notifications (the API has a provider configured).
   whatsapp: boolean;
+  // Shown in the consent text.
+  retentionDays: number;
 }) {
   const fetchQueue = useCallback(() => api.queue(slug), [slug]);
   const { data: queue, refresh: refreshQueue } = usePolling(
@@ -60,6 +63,7 @@ export function QueueClient({
   );
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [consent, setConsent] = useState(false);
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -101,12 +105,18 @@ export function QueueClient({
   }, [slug, ticket?.id, queue.serviceDate, changeCount]);
 
   async function takeTicket() {
+    const phone = (whatsapp && customerPhone.trim()) || undefined;
+    if (phone && !consent) {
+      setError("Centang persetujuan untuk menerima notifikasi WhatsApp");
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
       const created = await api.takeTicket(slug, serviceId, {
         customerName: customerName.trim() || undefined,
-        customerPhone: (whatsapp && customerPhone.trim()) || undefined,
+        customerPhone: phone,
+        whatsappConsent: phone ? true : undefined,
       });
       storeTicketId(slug, created.id);
       setTicket(created);
@@ -207,6 +217,24 @@ export function QueueClient({
                 nomor Anda dipanggil, jadi Anda tidak perlu menunggu di depan
                 loket.
               </p>
+              {customerPhone.trim() && (
+                <label className="mt-3 flex items-start gap-3 rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-600">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-blue-600"
+                    checked={consent}
+                    onChange={(e) => setConsent(e.target.checked)}
+                  />
+                  <span>
+                    Saya setuju nomor ini dipakai hanya untuk mengirim notifikasi
+                    antrean ini. Nama dan nomor saya dihapus otomatis{" "}
+                    {retentionDays === 1
+                      ? "dalam 1 hari"
+                      : `setelah ${retentionDays} hari`}
+                    .
+                  </span>
+                </label>
+              )}
             </div>
           )}
 

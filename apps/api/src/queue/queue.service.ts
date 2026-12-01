@@ -10,6 +10,7 @@ import { and, asc, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import { DatabaseService } from '../database/database.service.js';
 import { EventsService } from '../events/events.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { RetentionService } from '../retention/retention.service.js';
 import { maskPhone, normalizePhone } from '../notifications/phone.js';
 import {
   branches,
@@ -69,6 +70,7 @@ export class QueueService {
     private readonly events: EventsService,
     private readonly notifications: NotificationsService,
     private readonly config: ConfigService,
+    private readonly retention: RetentionService,
   ) {}
 
   private get db() {
@@ -118,6 +120,8 @@ export class QueueService {
       timezone: tenant.timezone,
       // Whether the customer page offers WhatsApp notifications.
       whatsapp: this.notifications.enabled,
+      // Days until customers' names and numbers are deleted.
+      customerDataRetentionDays: this.retention.days,
       branches: branchRows.map((branch) => ({
         id: branch.id,
         name: branch.name,
@@ -218,6 +222,11 @@ export class QueueService {
         ) ?? undefined;
       if (!customerPhone) {
         throw new BadRequestException('Nomor WhatsApp tidak valid');
+      }
+      if (dto.whatsappConsent !== true) {
+        throw new BadRequestException(
+          'Centang persetujuan untuk menerima notifikasi WhatsApp',
+        );
       }
     }
 
