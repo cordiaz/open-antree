@@ -6,7 +6,9 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { RateLimit, RateLimitGuard } from '../rate-limit/rate-limit.guard.js';
 import { CreateTicketDto } from './dto.js';
 import { QueueService } from './queue.service.js';
 
@@ -29,6 +31,8 @@ export class PublicController {
   }
 
   @Post('tickets')
+  @RateLimit('ticket')
+  @UseGuards(RateLimitGuard)
   createTicket(@Param('slug') slug: string, @Body() dto: CreateTicketDto) {
     return this.queue.createTicket(slug, dto);
   }

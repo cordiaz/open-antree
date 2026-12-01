@@ -222,6 +222,13 @@ export class QueueService {
     }
 
     const serviceDate = serviceDateFor(tenant.timezone);
+    if (customerPhone) {
+      await this.checkActiveTicketsForPhone(
+        tenant.id,
+        serviceDate,
+        customerPhone,
+      );
+    }
     const ticket = await this.db.transaction(async (tx) => {
       // Serialise numbering per service per day so concurrent requests
       // never compute the same next number.
@@ -274,6 +281,37 @@ export class QueueService {
         this.logger.warn(`Notification bookkeeping failed: ${String(error)}`),
       );
     return described;
+  }
+
+  // Caps unfinished tickets per WhatsApp number per day, so one person (or a
+  // script) can't run up messages; each ticket may send two.
+  private async checkActiveTicketsForPhone(
+    tenantId: string,
+    serviceDate: string,
+    phone: string,
+  ) {
+    const max = Number(
+      this.config.get<string>('MAX_ACTIVE_TICKETS_PER_PHONE') ?? 2,
+    );
+    if (!max) {
+      return;
+    }
+    const [{ active }] = await this.db
+      .select({ active: sql<number>`count(*)`.mapWith(Number) })
+      .from(tickets)
+      .where(
+        and(
+          eq(tickets.tenantId, tenantId),
+          eq(tickets.serviceDate, serviceDate),
+          eq(tickets.customerPhone, phone),
+          inArray(tickets.status, ['waiting', ...ACTIVE_STATUSES]),
+        ),
+      );
+    if (active >= max) {
+      throw new ConflictException(
+        `Nomor WhatsApp ini sudah memiliki ${active} tiket aktif hari ini.`,
+      );
+    }
   }
 
   async getTicket(slug: string, ticketId: string) {
