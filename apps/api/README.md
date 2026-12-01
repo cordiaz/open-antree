@@ -99,15 +99,24 @@ Admin-only endpoints for configuring a tenant. Nothing is hard-deleted: services
 - An admin can't deactivate or demote their own account, so a tenant always keeps an active admin.
 - Setting a password or deactivating a user ends all of that user's sessions (an admin changing their own password keeps the current one).
 
-The admin pages in `apps/web` cover all of this. For the first admin of a new tenant, or without the web app, use the script:
-
-(The password comes from the environment so it stays out of shell history.)
+The admin pages in `apps/web` cover all of this. To set up a new business, create the tenant with its first branch and admin, then log in at `/<slug>/login` and add services, counters and staff:
 
 ```bash
-USER_PASSWORD='...' pnpm user:create --tenant salon-mawar --email budi@example.com --name "Budi" --role operator
+USER_PASSWORD='...' pnpm tenant:create --slug salon-melati --name "Salon Melati" \
+  --admin-email sari@example.com --admin-name "Sari" [--timezone Asia/Jakarta] [--branch Utama]
 ```
 
-The demo seed creates `admin@salon-mawar.test` and `operator@salon-mawar.test` with password `antree-demo` (override with `SEED_PASSWORD`).
+The slug is the business's URL (`/salon-melati/queue`): 3-63 lowercase letters, digits and hyphens. To add a staff account without the web app:
+
+```bash
+USER_PASSWORD='...' pnpm user:create --tenant salon-melati --email budi@example.com --name "Budi" --role operator
+```
+
+Both scripts read the password from the environment so it stays out of shell history.
+
+### Demo data
+
+The demo seed creates `admin@salon-mawar.test` and `operator@salon-mawar.test` with password `antree-demo`, which is public. With `NODE_ENV=production` the seed refuses to run unless `SEED_PASSWORD` (at least 8 characters) replaces it. `pnpm db:seed --remove` deletes the demo tenant and all its data; the seed also deletes and recreates it, so don't give a real business the slug `salon-mawar`.
 
 ## Reports
 
@@ -190,5 +199,7 @@ If Redis is down the IP limits are skipped (logged) rather than blocking custome
 | `pnpm db:generate` | Generate a SQL migration from schema changes |
 | `pnpm db:migrate` | Apply pending migrations |
 | `pnpm db:seed` | Recreate the demo tenant `salon-mawar` with today's tickets and 13 days of finished history (for reports) |
-| `pnpm user:create` | Create a staff account (see Authentication) |
+| `pnpm db:seed --remove` | Delete the demo tenant and its data |
+| `pnpm tenant:create` | Create a business with its first branch and admin (see Admin management) |
+| `pnpm user:create` | Create a staff account (see Admin management) |
 | `pnpm db:studio` | Open Drizzle Studio to browse the database |
