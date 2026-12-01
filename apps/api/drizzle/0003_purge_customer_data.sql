@@ -1,0 +1,1 @@
+ALTER TABLE "notifications" ALTER COLUMN "phone" DROP NOT NULL;

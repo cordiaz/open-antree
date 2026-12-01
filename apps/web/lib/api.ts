@@ -15,6 +15,8 @@ export type TenantOverview = {
   timezone: string;
   // Whether customers can leave a WhatsApp number for notifications.
   whatsapp: boolean;
+  // Days until customers' names and numbers are deleted.
+  customerDataRetentionDays: number;
   branches: {
     id: string;
     name: string;
@@ -198,7 +200,11 @@ export function createApi(init: RequestInit = {}) {
     takeTicket: (
       slug: string,
       serviceId: string,
-      customer: { customerName?: string; customerPhone?: string } = {},
+      customer: {
+        customerName?: string;
+        customerPhone?: string;
+        whatsappConsent?: boolean;
+      } = {},
     ) =>
       call<Ticket>(`${tenantPath(slug)}/tickets`, {
         method: "POST",

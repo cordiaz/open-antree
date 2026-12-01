@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsOptional,
   IsString,
   IsUUID,
@@ -22,6 +23,12 @@ export class CreateTicketDto {
     message: 'Nomor WhatsApp tidak valid',
   })
   customerPhone?: string;
+
+  // Required with customerPhone: the customer agreed to receive messages and
+  // to the number being kept until it is deleted (UU PDP consent).
+  @IsOptional()
+  @IsBoolean()
+  whatsappConsent?: boolean;
 }
 
 export class CallNextDto {

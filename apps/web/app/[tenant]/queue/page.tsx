@@ -32,6 +32,7 @@ export default async function QueuePage({
             slug={slug}
             initialQueue={queue}
             whatsapp={tenant.whatsapp}
+            retentionDays={tenant.customerDataRetentionDays}
           />
         </div>
       </div>

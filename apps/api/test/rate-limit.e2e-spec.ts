@@ -31,7 +31,11 @@ describe('Rate limits (e2e, real database)', () => {
   const take = (body: Record<string, string> = {}, ip?: string) => {
     const req = request(app.getHttpServer()).post(`/tenants/${slug}/tickets`);
     if (ip) req.set('X-Forwarded-For', ip);
-    return req.send({ serviceId, ...body });
+    return req.send({
+      serviceId,
+      ...body,
+      ...(body.customerPhone && { whatsappConsent: true }),
+    });
   };
   const login = (ip?: string) => {
     const req = request(app.getHttpServer()).post(

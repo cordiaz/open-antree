@@ -198,8 +198,9 @@ export const notifications = pgTable(
       .notNull()
       .references(() => tickets.id, { onDelete: 'cascade' }),
     kind: notificationKind('kind').notNull(),
-    // Normalised to digits with country code, e.g. 6281234567890.
-    phone: varchar('phone', { length: 32 }).notNull(),
+    // Normalised to digits with country code, e.g. 6281234567890. Null once
+    // deleted after the retention period (RetentionService).
+    phone: varchar('phone', { length: 32 }),
     status: notificationStatus('status').notNull().default('pending'),
     attempts: integer('attempts').notNull().default(0),
     nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true })

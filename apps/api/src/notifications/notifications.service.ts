@@ -277,7 +277,7 @@ export class NotificationsService
         counterName: row.counterName,
       });
       const { id } = await this.sender!.send({
-        to: notification.phone,
+        to: notification.phone!,
         kind: notification.kind,
         text,
         params,
@@ -313,6 +313,9 @@ export class NotificationsService
 
   // Why the message no longer makes sense, or null to send it.
   private irrelevant(notification: Notification, ticket: Ticket) {
+    if (!notification.phone) {
+      return 'Nomor sudah dihapus';
+    }
     if (notification.kind === 'near') {
       return ticket.status === 'waiting' ? null : 'Tiket sudah tidak menunggu';
     }
