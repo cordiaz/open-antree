@@ -28,6 +28,14 @@ export class OperatorController {
     return this.queue.getStats(slug, branchId);
   }
 
+  @Get('board')
+  getBoard(
+    @Param('slug') slug: string,
+    @Query('branchId', new ParseUUIDPipe({ optional: true })) branchId?: string,
+  ) {
+    return this.queue.getBoard(slug, branchId);
+  }
+
   @Get('counters/:counterId')
   getCounter(
     @Param('slug') slug: string,

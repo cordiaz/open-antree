@@ -382,6 +382,82 @@ export class QueueService {
     };
   }
 
+  // Every counter of a branch with the ticket it is handling, and the
+  // branch's waiting line: one screen for an operator serving all counters.
+  async getBoard(slug: string, branchId?: string) {
+    const tenant = await this.getTenant(slug);
+    const branch = await this.findBranch(tenant.id, branchId);
+    const serviceDate = serviceDateFor(tenant.timezone);
+
+    const [counterRows, active, waiting] = await Promise.all([
+      this.db
+        .select({ id: counters.id, name: counters.name })
+        .from(counters)
+        .where(
+          and(eq(counters.branchId, branch.id), eq(counters.isActive, true)),
+        )
+        .orderBy(asc(counters.name)),
+      this.db
+        .select({
+          id: tickets.id,
+          code: tickets.code,
+          status: tickets.status,
+          counterId: tickets.counterId,
+          service: services.name,
+          calledAt: tickets.calledAt,
+          servedAt: tickets.servedAt,
+        })
+        .from(tickets)
+        .innerJoin(services, eq(services.id, tickets.serviceId))
+        .where(
+          and(
+            eq(tickets.branchId, branch.id),
+            eq(tickets.serviceDate, serviceDate),
+            inArray(tickets.status, ACTIVE_STATUSES),
+          ),
+        ),
+      this.db
+        .select({
+          id: tickets.id,
+          code: tickets.code,
+          service: services.name,
+          createdAt: tickets.createdAt,
+        })
+        .from(tickets)
+        .innerJoin(services, eq(services.id, tickets.serviceId))
+        .where(
+          and(
+            eq(tickets.branchId, branch.id),
+            eq(tickets.serviceDate, serviceDate),
+            eq(tickets.status, 'waiting'),
+          ),
+        )
+        .orderBy(asc(tickets.createdAt), asc(tickets.number))
+        .limit(50),
+    ]);
+
+    return {
+      branch: { id: branch.id, name: branch.name },
+      counters: counterRows.map((counter) => {
+        const ticket = active.find((t) => t.counterId === counter.id);
+        return {
+          ...counter,
+          current: ticket
+            ? {
+                id: ticket.id,
+                code: ticket.code,
+                status: ticket.status,
+                service: ticket.service,
+                calledAt: ticket.calledAt,
+                servedAt: ticket.servedAt,
+              }
+            : null,
+        };
+      }),
+      waiting,
+    };
+  }
+
   // Calls the oldest waiting ticket of the counter's branch to this counter.
   // Returns { ticket: null } when nobody is waiting.
   async callNext(slug: string, counterId: string, dto: CallNextDto = {}) {
