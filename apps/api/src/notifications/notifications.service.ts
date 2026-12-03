@@ -15,6 +15,7 @@ import {
   tickets,
 } from '../database/schema.js';
 import { renderMessage } from './messages.js';
+import { normalizePhone } from './phone.js';
 import { SendError, type WhatsAppSender } from './whatsapp.js';
 
 type Ticket = typeof tickets.$inferSelect;
@@ -45,6 +46,8 @@ export class NotificationsService
   private readonly logger = new Logger(NotificationsService.name);
   // Customers get a "near" message once this many tickets or fewer are ahead.
   readonly nearAhead: number;
+  // The number messages are sent from; WhatsApp can't message itself.
+  private readonly businessPhone: string | null;
   private timer?: ReturnType<typeof setInterval>;
   private running: Promise<void> | null = null;
   private pendingKick = false;
@@ -56,6 +59,10 @@ export class NotificationsService
     @Inject(WHATSAPP_SENDER) private readonly sender: WhatsAppSender | null,
   ) {
     this.nearAhead = Number(config.get('WHATSAPP_NEAR_AHEAD') ?? 3);
+    this.businessPhone = normalizePhone(
+      config.get<string>('WHATSAPP_BUSINESS_PHONE') ?? '',
+      config.get<string>('PHONE_COUNTRY_CODE') || '62',
+    );
   }
 
   private get db() {
@@ -64,6 +71,11 @@ export class NotificationsService
 
   get enabled() {
     return this.sender !== null;
+  }
+
+  // Phone is normalised (see normalizePhone).
+  isBusinessPhone(phone: string) {
+    return phone === this.businessPhone;
   }
 
   onApplicationBootstrap() {
@@ -82,23 +94,39 @@ export class NotificationsService
     await this.running;
   }
 
-  // A ticket was taken. If it's already near the front there's no point in a
-  // "near" message later, so record it as skipped.
+  // A ticket was taken: confirm it when the provider has a template for
+  // that. If it's already near the front there's no point in a "near"
+  // message later, so record that as skipped.
   async ticketCreated(ticket: Ticket, ahead: number) {
-    if (!this.sender || !ticket.customerPhone || ahead > this.nearAhead) {
+    if (!this.sender || !ticket.customerPhone) {
       return;
     }
-    await this.db
-      .insert(notifications)
-      .values({
-        tenantId: ticket.tenantId,
-        ticketId: ticket.id,
-        kind: 'near',
-        phone: ticket.customerPhone,
-        status: 'skipped',
-        lastError: 'Sudah dekat saat mengambil nomor',
-      })
-      .onConflictDoNothing();
+    const base = {
+      tenantId: ticket.tenantId,
+      ticketId: ticket.id,
+      phone: ticket.customerPhone,
+    };
+    const confirm = this.sender.supports?.('taken') ?? true;
+    const rows = [
+      ...(confirm ? [{ ...base, kind: 'taken' as const }] : []),
+      ...(ahead <= this.nearAhead
+        ? [
+            {
+              ...base,
+              kind: 'near' as const,
+              status: 'skipped' as const,
+              lastError: 'Sudah dekat saat mengambil nomor',
+            },
+          ]
+        : []),
+    ];
+    if (rows.length === 0) {
+      return;
+    }
+    await this.db.insert(notifications).values(rows).onConflictDoNothing();
+    if (confirm) {
+      this.kick();
+    }
   }
 
   // A ticket was called: tell its customer, and the line moved up one, so
@@ -267,7 +295,7 @@ export class NotificationsService
         return;
       }
       const ahead =
-        notification.kind === 'near' ? await this.ahead(row.ticket) : 0;
+        notification.kind === 'called' ? 0 : await this.ahead(row.ticket);
       const { text, params } = renderMessage({
         kind: notification.kind,
         code: row.ticket.code,
@@ -316,7 +344,7 @@ export class NotificationsService
     if (!notification.phone) {
       return 'Nomor sudah dihapus';
     }
-    if (notification.kind === 'near') {
+    if (notification.kind !== 'called') {
       return ticket.status === 'waiting' ? null : 'Tiket sudah tidak menunggu';
     }
     if (ticket.status !== 'called') {
