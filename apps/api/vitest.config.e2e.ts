@@ -14,6 +14,7 @@ export default defineConfig({
       TICKET_RATE_LIMIT: '10000',
       LOGIN_RATE_LIMIT: '10000',
       MAX_ACTIVE_TICKETS_PER_PHONE: '0',
+      WHATSAPP_BUSINESS_PHONE: '6281299990000',
     },
   },
 });

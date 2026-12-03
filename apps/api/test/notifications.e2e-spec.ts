@@ -37,6 +37,12 @@ class FakeSender implements WhatsAppSender {
   sent: OutgoingMessage[] = [];
   // Errors to throw on the next sends, in order.
   failures: Error[] = [];
+  // Like a template provider without a "taken" template, until turned on.
+  confirmTaken = false;
+
+  supports(kind: OutgoingMessage['kind']) {
+    return kind !== 'taken' || this.confirmTaken;
+  }
 
   send(message: OutgoingMessage) {
     const failure = this.failures.shift();
@@ -330,6 +336,39 @@ describe('WhatsApp notifications (e2e, real database)', () => {
       .where(and(eq(notifications.tenantId, tenantId)));
     const keys = all.map((r) => `${r.ticketId}:${r.kind}`);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('confirms a taken ticket when the provider supports it', async () => {
+    fake.confirmTaken = true;
+    try {
+      const before = fake.sent.length;
+      const t = (await take('081777777777', 'Rina').expect(201)).body;
+      await waitFor(() => fake.sent.length === before + 1);
+      await settled();
+      expect(sentTo('6281777777777')).toEqual([
+        {
+          to: '6281777777777',
+          kind: 'taken',
+          text: `Halo Rina, nomor antrean ${t.code} di Salon Uji sudah terdaftar. Saat ini ada ${t.ahead} orang di depan Anda. Kami kirim pesan WhatsApp lagi saat giliran Anda tiba.`,
+          params: [t.code, 'Salon Uji', String(t.ahead)],
+        },
+      ]);
+      expect(await rowsFor(t.id)).toContainEqual(
+        expect.objectContaining({ kind: 'taken', status: 'sent' }),
+      );
+    } finally {
+      fake.confirmTaken = false;
+    }
+  });
+
+  it("refuses the business's own WhatsApp number", async () => {
+    // WHATSAPP_BUSINESS_PHONE is set in vitest.config.e2e.ts.
+    for (const phone of ['0812-9999-0000', '+6281299990000']) {
+      const res = await take(phone).expect(400);
+      expect(res.body.message).toBe(
+        'Nomor ini adalah nomor WhatsApp usaha. Gunakan nomor WhatsApp pribadi Anda.',
+      );
+    }
   });
 
   it('reports notifications as off on the stats endpoint without a driver', async () => {

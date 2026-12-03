@@ -11,6 +11,8 @@ export type OutgoingMessage = {
 
 export interface WhatsAppSender {
   readonly name: string;
+  // Whether this kind of message can be sent; all kinds when left out.
+  supports?(kind: NotificationKind): boolean;
   // Resolves with the provider's message id, or throws a SendError.
   send(message: OutgoingMessage): Promise<{ id: string | null }>;
 }
@@ -97,10 +99,16 @@ export class FonnteSender implements WhatsAppSender {
   }
 }
 
+// One approved template per message kind. The "taken" confirmation is
+// optional: without a template it isn't sent.
+export type Templates = Record<Exclude<NotificationKind, 'taken'>, string> & {
+  taken?: string;
+};
+
 export type MetaConfig = {
   token: string;
   phoneNumberId: string;
-  templates: Record<NotificationKind, string>;
+  templates: Templates;
   language: string;
   apiVersion: string;
 };
@@ -111,6 +119,10 @@ export class MetaSender implements WhatsAppSender {
   readonly name = 'meta';
 
   constructor(private readonly config: MetaConfig) {}
+
+  supports(kind: NotificationKind) {
+    return Boolean(this.config.templates[kind]);
+  }
 
   async send(message: OutgoingMessage) {
     const { token, phoneNumberId, templates, language, apiVersion } =
@@ -128,7 +140,7 @@ export class MetaSender implements WhatsAppSender {
           to: message.to,
           type: 'template',
           template: {
-            name: templates[message.kind],
+            name: templates[message.kind]!,
             language: { code: language },
             components: [
               {
@@ -159,7 +171,7 @@ export type ApiCoIdConfig = {
   apiKey: string;
   // Sending number; when unset api.co.id picks the account's number.
   phoneNumberId: string | null;
-  templates: Record<NotificationKind, string>;
+  templates: Templates;
   language: string;
   baseUrl: string;
 };
@@ -170,6 +182,10 @@ export class ApiCoIdSender implements WhatsAppSender {
   readonly name = 'apicoid';
 
   constructor(private readonly config: ApiCoIdConfig) {}
+
+  supports(kind: NotificationKind) {
+    return Boolean(this.config.templates[kind]);
+  }
 
   async send(message: OutgoingMessage) {
     const { apiKey, phoneNumberId, templates, language, baseUrl } = this.config;
@@ -186,7 +202,7 @@ export class ApiCoIdSender implements WhatsAppSender {
           message_type: 'template',
           ...(phoneNumberId && { whatsapp_phone_number_id: phoneNumberId }),
           template: {
-            name: templates[message.kind],
+            name: templates[message.kind]!,
             language: { code: language },
             components: [
               {
@@ -246,6 +262,7 @@ export function createSender(
         templates: {
           near: required('WHATSAPP_META_TEMPLATE_NEAR'),
           called: required('WHATSAPP_META_TEMPLATE_CALLED'),
+          taken: get('WHATSAPP_META_TEMPLATE_TAKEN'),
         },
         language: get('WHATSAPP_META_LANGUAGE') ?? 'id',
         apiVersion: get('WHATSAPP_META_API_VERSION') ?? 'v23.0',
@@ -257,6 +274,7 @@ export function createSender(
         templates: {
           near: required('WHATSAPP_APICOID_TEMPLATE_NEAR'),
           called: required('WHATSAPP_APICOID_TEMPLATE_CALLED'),
+          taken: get('WHATSAPP_APICOID_TEMPLATE_TAKEN'),
         },
         language: get('WHATSAPP_APICOID_LANGUAGE') ?? 'id',
         baseUrl: (

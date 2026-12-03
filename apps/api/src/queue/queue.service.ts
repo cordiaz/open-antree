@@ -223,6 +223,11 @@ export class QueueService {
       if (!customerPhone) {
         throw new BadRequestException('Nomor WhatsApp tidak valid');
       }
+      if (this.notifications.isBusinessPhone(customerPhone)) {
+        throw new BadRequestException(
+          'Nomor ini adalah nomor WhatsApp usaha. Gunakan nomor WhatsApp pribadi Anda.',
+        );
+      }
       if (dto.whatsappConsent !== true) {
         throw new BadRequestException(
           'Centang persetujuan untuk menerima notifikasi WhatsApp',
@@ -283,7 +288,7 @@ export class QueueService {
       ticketId: ticket.id,
     });
     const described = await this.describeTicket(ticket);
-    // Only marks an unneeded "near" message; never fail the ticket over it.
+    // Queues the confirmation; never fail the ticket over it.
     await this.notifications
       .ticketCreated(ticket, described.ahead)
       .catch((error: unknown) =>
@@ -293,7 +298,7 @@ export class QueueService {
   }
 
   // Caps unfinished tickets per WhatsApp number per day, so one person (or a
-  // script) can't run up messages; each ticket may send two.
+  // script) can't run up messages; each ticket may send three.
   private async checkActiveTicketsForPhone(
     tenantId: string,
     serviceDate: string,

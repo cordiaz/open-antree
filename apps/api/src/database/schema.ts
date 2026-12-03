@@ -169,6 +169,8 @@ export const users = pgTable(
 );
 
 export const notificationKind = pgEnum('notification_kind', [
+  // Confirms the ticket was taken (only with a template for it).
+  'taken',
   // The ticket is a few places from the front of its line.
   'near',
   // The ticket was called to a counter.

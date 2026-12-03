@@ -261,6 +261,22 @@ describe('WhatsApp senders', () => {
           baseUrl: 'https://chat.api.co.id',
         },
       });
+      // No confirmation template: "taken" messages aren't sent.
+      expect(sender?.supports?.('taken')).toBe(false);
+      expect(sender?.supports?.('called')).toBe(true);
+    });
+
+    it('sends the confirmation when its template is set', () => {
+      const sender = createSender(
+        from({
+          WHATSAPP_DRIVER: 'apicoid',
+          WHATSAPP_APICOID_API_KEY: 'k',
+          WHATSAPP_APICOID_TEMPLATE_NEAR: 'antrean_dekat',
+          WHATSAPP_APICOID_TEMPLATE_CALLED: 'antrean_dipanggil',
+          WHATSAPP_APICOID_TEMPLATE_TAKEN: 'antrean_terdaftar',
+        }),
+      );
+      expect(sender?.supports?.('taken')).toBe(true);
     });
 
     it('is off unless configured', () => {
@@ -310,6 +326,13 @@ describe('renderMessage', () => {
     ).toBe(
       'Halo Budi, nomor antrean A023 di Salon Mawar akan dipanggil berikutnya. Mohon bersiap dan tetap berada di sekitar lokasi.',
     );
+  });
+
+  it('writes the taken message with the people ahead', () => {
+    expect(renderMessage({ ...base, kind: 'taken' })).toEqual({
+      text: 'Halo, nomor antrean A023 di Salon Mawar sudah terdaftar. Saat ini ada 2 orang di depan Anda. Kami kirim pesan WhatsApp lagi saat giliran Anda tiba.',
+      params: ['A023', 'Salon Mawar', '2'],
+    });
   });
 
   it('writes the called message with the counter', () => {
