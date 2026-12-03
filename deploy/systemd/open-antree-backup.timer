@@ -2,7 +2,7 @@
 Description=Daily Open Antree database backup
 
 [Timer]
-OnCalendar=*-*-* 02:30:00
+OnCalendar=*-*-* 02:30:00 Asia/Jakarta
 RandomizedDelaySec=15min
 Persistent=true
 
