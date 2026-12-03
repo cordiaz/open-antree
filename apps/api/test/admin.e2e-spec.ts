@@ -67,6 +67,7 @@ describe('Admin management (e2e, real database)', () => {
           name: 'Operator',
           passwordHash,
           role: 'operator',
+          branchId: branch.id,
         },
       ])
       .returning();
@@ -257,12 +258,14 @@ describe('Admin management (e2e, real database)', () => {
         email: 'Siti@Example.com',
         name: 'Siti',
         role: 'operator',
+        branchId: a.branchId,
         password: 'first-password',
       })
       .expect(201);
     expect(created.body).toMatchObject({
       email: 'siti@example.com',
       role: 'operator',
+      branchId: a.branchId,
       isActive: true,
     });
     expect(created.body.passwordHash).toBeUndefined();
@@ -278,6 +281,7 @@ describe('Admin management (e2e, real database)', () => {
         email: 'siti@example.com',
         name: 'Siti 2',
         role: 'operator',
+        branchId: a.branchId,
         password: 'whatever1',
       })
       .expect(409);
@@ -299,6 +303,40 @@ describe('Admin management (e2e, real database)', () => {
         password: 'long-enough',
       })
       .expect(400);
+
+    // An operator needs a branch of this tenant; an admin gets none.
+    const operator = {
+      email: 'z@example.com',
+      name: 'Z',
+      role: 'operator',
+      password: 'long-enough',
+    };
+    await a.admin.post(base).send(operator).expect(400);
+    await a.admin
+      .post(base)
+      .send({ ...operator, branchId: b.branchId })
+      .expect(404);
+    const admin2 = await a.admin
+      .post(base)
+      .send({ ...operator, role: 'admin', branchId: a.branchId })
+      .expect(201);
+    expect(admin2.body.branchId).toBeNull();
+    await a.admin
+      .patch(`${base}/${admin2.body.id}`)
+      .send({ role: 'operator' })
+      .expect(400);
+    await a.admin
+      .patch(`${base}/${admin2.body.id}`)
+      .send({ branchId: b.branchId, role: 'operator' })
+      .expect(404);
+    const demoted = await a.admin
+      .patch(`${base}/${admin2.body.id}`)
+      .send({ role: 'operator', branchId: a.branchId })
+      .expect(200);
+    expect(demoted.body).toMatchObject({
+      role: 'operator',
+      branchId: a.branchId,
+    });
 
     // The new operator can log in.
     const siti = await loginAgent(a.slug, 'siti@example.com', 'first-password');
@@ -325,7 +363,7 @@ describe('Admin management (e2e, real database)', () => {
       .patch(`${base}/${created.body.id}`)
       .send({ role: 'admin' })
       .expect(200);
-    expect(promoted.body.role).toBe('admin');
+    expect(promoted.body).toMatchObject({ role: 'admin', branchId: null });
     await siti2.get(`/tenants/${a.slug}/admin/users`).expect(200);
     await a.admin
       .patch(`${base}/${created.body.id}`)

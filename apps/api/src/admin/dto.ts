@@ -93,6 +93,11 @@ export class CreateUserDto {
   @IsIn(['admin', 'operator'])
   role: 'admin' | 'operator';
 
+  // Required for operators, ignored for admins.
+  @IsOptional()
+  @IsUUID()
+  branchId?: string;
+
   @IsString()
   @MinLength(8)
   @MaxLength(200)
@@ -109,6 +114,11 @@ export class UpdateUserDto {
   @IsOptional()
   @IsIn(['admin', 'operator'])
   role?: 'admin' | 'operator';
+
+  // Moves an operator to another branch.
+  @IsOptional()
+  @IsUUID()
+  branchId?: string;
 
   @IsOptional()
   @IsBoolean()

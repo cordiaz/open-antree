@@ -139,6 +139,7 @@ try {
         name: 'Operator Salon Mawar',
         passwordHash,
         role: 'operator',
+        branchId,
       },
     ]);
 

@@ -6,6 +6,7 @@ import { redirectToLoginIfUnauthorized } from "@/lib/session-client";
 import { ActiveBadge, Button, Card, errorMessage, inputClass } from "../ui";
 
 type Role = StaffUser["role"];
+type Branch = { id: string; name: string };
 
 const roleLabel: Record<Role, string> = { admin: "Admin", operator: "Operator" };
 
@@ -13,10 +14,12 @@ export function UsersManager({
   slug,
   currentUserId,
   initialUsers,
+  branches,
 }: {
   slug: string;
   currentUserId: string;
   initialUsers: StaffUser[];
+  branches: Branch[];
 }) {
   const [users, setUsers] = useState(initialUsers);
   const replace = (updated: StaffUser) =>
@@ -26,10 +29,11 @@ export function UsersManager({
     <div className="space-y-6">
       <Card
         title="Tambah akun staf"
-        description="Operator bisa mengoperasikan loket. Admin juga bisa melihat dashboard dan mengelola data ini."
+        description="Operator mengoperasikan loket di satu cabang saja. Admin bisa membuka semua cabang, melihat dashboard dan mengelola data ini."
       >
         <CreateUserForm
           slug={slug}
+          branches={branches}
           onCreated={(user) => setUsers((list) => [...list, user])}
         />
       </Card>
@@ -41,6 +45,7 @@ export function UsersManager({
               key={user.id}
               slug={slug}
               user={user}
+              branches={branches}
               isSelf={user.id === currentUserId}
               onSaved={replace}
             />
@@ -53,14 +58,17 @@ export function UsersManager({
 
 function CreateUserForm({
   slug,
+  branches,
   onCreated,
 }: {
   slug: string;
+  branches: Branch[];
   onCreated: (user: StaffUser) => void;
 }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("operator");
+  const [branchId, setBranchId] = useState(branches[0]?.id ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,7 +79,13 @@ function CreateUserForm({
     setError(null);
     try {
       onCreated(
-        await api.admin.createUser(slug, { name, email, role, password }),
+        await api.admin.createUser(slug, {
+          name,
+          email,
+          role,
+          branchId: role === "operator" ? branchId : undefined,
+          password,
+        }),
       );
       setName("");
       setEmail("");
@@ -85,7 +99,7 @@ function CreateUserForm({
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_9rem_1fr_auto]">
+    <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_9rem_10rem_1fr_auto]">
       <input
         aria-label="Nama"
         placeholder="Nama"
@@ -114,6 +128,14 @@ function CreateUserForm({
         <option value="operator">Operator</option>
         <option value="admin">Admin</option>
       </select>
+      <BranchSelect
+        label="Cabang"
+        branches={branches}
+        role={role}
+        value={branchId}
+        required
+        onChange={setBranchId}
+      />
       <input
         aria-label="Password awal"
         type="password"
@@ -129,7 +151,7 @@ function CreateUserForm({
         Tambah
       </Button>
       {error && (
-        <p className="text-sm text-red-600 sm:col-span-2 lg:col-span-5">
+        <p className="text-sm text-red-600 sm:col-span-2 lg:col-span-6">
           {error}
         </p>
       )}
@@ -140,11 +162,13 @@ function CreateUserForm({
 function UserRow({
   slug,
   user,
+  branches,
   isSelf,
   onSaved,
 }: {
   slug: string;
   user: StaffUser;
+  branches: Branch[];
   isSelf: boolean;
   onSaved: (user: StaffUser) => void;
 }) {
@@ -188,7 +212,7 @@ function UserRow({
 
   return (
     <div className="py-4">
-      <div className="grid items-center gap-3 lg:grid-cols-[1fr_1fr_9rem_auto_auto_auto_auto]">
+      <div className="grid items-center gap-3 lg:grid-cols-[1fr_1fr_9rem_10rem_auto_auto_auto_auto]">
         <input
           aria-label={`Nama ${user.email}`}
           maxLength={100}
@@ -206,7 +230,15 @@ function UserRow({
           value={user.role}
           // Changing your own role could lock you out of this page.
           disabled={isSelf || busy}
-          onChange={(e) => save({ role: e.target.value as Role })}
+          // A new operator starts at the first branch; change it alongside.
+          onChange={(e) => {
+            const role = e.target.value as Role;
+            save(
+              role === "operator"
+                ? { role, branchId: branches[0]?.id }
+                : { role },
+            );
+          }}
         >
           {(["operator", "admin"] as const).map((role) => (
             <option key={role} value={role}>
@@ -214,6 +246,14 @@ function UserRow({
             </option>
           ))}
         </select>
+        <BranchSelect
+          label={`Cabang ${user.email}`}
+          branches={branches}
+          role={user.role}
+          value={user.branchId ?? ""}
+          disabled={busy}
+          onChange={(branchId) => save({ branchId }, "Cabang diganti.")}
+        />
         <ActiveBadge active={user.isActive} />
         <Button
           variant="primary"
@@ -255,5 +295,51 @@ function UserRow({
       {notice && <p className="mt-2 text-sm text-green-700">{notice}</p>}
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
     </div>
+  );
+}
+
+// An operator's branch; admins work at every branch.
+function BranchSelect({
+  label,
+  branches,
+  role,
+  value,
+  required,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  branches: Branch[];
+  role: Role;
+  value: string;
+  required?: boolean;
+  disabled?: boolean;
+  onChange: (branchId: string) => void;
+}) {
+  if (role === "admin") {
+    return (
+      <select aria-label={label} className={inputClass} disabled>
+        <option>Semua cabang</option>
+      </select>
+    );
+  }
+  return (
+    <select
+      aria-label={label}
+      className={inputClass}
+      value={value}
+      required={required}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      {value && !branches.some((b) => b.id === value) && (
+        <option value={value}>Cabang nonaktif</option>
+      )}
+      {branches.map((branch) => (
+        <option key={branch.id} value={branch.id}>
+          {branch.name}
+        </option>
+      ))}
+    </select>
   );
 }

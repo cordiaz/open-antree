@@ -1,11 +1,13 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { AuthUser } from '../auth/auth.service.js';
 import { and, asc, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import { DatabaseService } from '../database/database.service.js';
 import { EventsService } from '../events/events.service.js';
@@ -334,9 +336,10 @@ export class QueueService {
   }
 
   // Operator console: what the counter is handling plus the branch's waiting line.
-  async getCounter(slug: string, counterId: string) {
+  async getCounter(slug: string, counterId: string, staff: AuthUser) {
     const tenant = await this.getTenant(slug);
     const counter = await this.findCounter(tenant.id, counterId);
+    assertStaffBranch(staff, counter.branchId);
     const serviceDate = serviceDateFor(tenant.timezone);
 
     const [[current], waiting] = await Promise.all([
@@ -384,9 +387,16 @@ export class QueueService {
 
   // Every counter of a branch with the ticket it is handling, and the
   // branch's waiting line: one screen for an operator serving all counters.
-  async getBoard(slug: string, branchId?: string) {
+  // Operators get their own branch; asking for another one is refused.
+  async getBoard(slug: string, staff: AuthUser, branchId?: string) {
     const tenant = await this.getTenant(slug);
-    const branch = await this.findBranch(tenant.id, branchId);
+    if (branchId) {
+      assertStaffBranch(staff, branchId);
+    }
+    const branch = await this.findBranch(
+      tenant.id,
+      branchId ?? staff.branchId ?? undefined,
+    );
     const serviceDate = serviceDateFor(tenant.timezone);
 
     const [counterRows, active, waiting] = await Promise.all([
@@ -460,9 +470,15 @@ export class QueueService {
 
   // Calls the oldest waiting ticket of the counter's branch to this counter.
   // Returns { ticket: null } when nobody is waiting.
-  async callNext(slug: string, counterId: string, dto: CallNextDto = {}) {
+  async callNext(
+    slug: string,
+    counterId: string,
+    staff: AuthUser,
+    dto: CallNextDto = {},
+  ) {
     const tenant = await this.getTenant(slug);
     const counter = await this.findCounter(tenant.id, counterId);
+    assertStaffBranch(staff, counter.branchId);
     if (dto.serviceId) {
       const [service] = await this.db
         .select({ id: services.id })
@@ -544,9 +560,18 @@ export class QueueService {
     return { ticket: await this.describeTicket(called) };
   }
 
-  async transitionTicket(slug: string, ticketId: string, action: TicketAction) {
+  async transitionTicket(
+    slug: string,
+    ticketId: string,
+    action: TicketAction,
+    staff: AuthUser,
+  ) {
     const tenant = await this.getTenant(slug);
     const { from, to, stamp } = TRANSITIONS[action];
+    if (staff.branchId) {
+      const ticket = await this.findTicket(tenant.id, ticketId);
+      assertStaffBranch(staff, ticket.branchId);
+    }
 
     // Conditional update: only succeeds if the ticket is still in an allowed state.
     const [updated] = await this.db
@@ -743,5 +768,12 @@ export class QueueService {
       servedAt: ticket.servedAt,
       completedAt: ticket.completedAt,
     };
+  }
+}
+
+// Operators work at one branch only; admins (no branch) may act on any.
+function assertStaffBranch(staff: AuthUser, branchId: string) {
+  if (staff.branchId && staff.branchId !== branchId) {
+    throw new ForbiddenException('Akun ini tidak terdaftar di cabang tersebut');
   }
 }

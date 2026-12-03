@@ -135,6 +135,8 @@ export type AuthUser = {
   name: string;
   email: string;
   role: "admin" | "operator";
+  // Operators: the only branch they work at. Admins: null (every branch).
+  branchId: string | null;
   tenant: { id: string; slug: string; name: string };
 };
 
@@ -159,6 +161,7 @@ export type StaffUser = {
   email: string;
   name: string;
   role: "admin" | "operator";
+  branchId: string | null;
   isActive: boolean;
   createdAt: string;
 };
@@ -306,7 +309,10 @@ export function createApi(init: RequestInit = {}) {
         call<StaffUser[]>(`${tenantPath(slug)}/admin/users`),
       createUser: (
         slug: string,
-        body: Pick<StaffUser, "email" | "name" | "role"> & { password: string },
+        body: Pick<StaffUser, "email" | "name" | "role"> & {
+          branchId?: string;
+          password: string;
+        },
       ) =>
         call<StaffUser>(`${tenantPath(slug)}/admin/users`, {
           method: "POST",
@@ -316,6 +322,7 @@ export function createApi(init: RequestInit = {}) {
         slug: string,
         id: string,
         body: Partial<Pick<StaffUser, "name" | "role" | "isActive">> & {
+          branchId?: string;
           password?: string;
         },
       ) =>

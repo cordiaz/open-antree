@@ -21,6 +21,7 @@ import { hashPassword } from './../src/auth/password.js';
 type Fixture = {
   slug: string;
   tenantId: string;
+  branchId: string;
   haircutId: string;
   coloringId: string;
   counter1Id: string;
@@ -84,6 +85,7 @@ describe('Queue (e2e, real database)', () => {
         name: role,
         passwordHash,
         role,
+        branchId: role === 'operator' ? branch.id : null,
       })),
     );
     const login = async (role: 'admin' | 'operator') => {
@@ -100,6 +102,7 @@ describe('Queue (e2e, real database)', () => {
       operator: await login('operator'),
       slug,
       tenantId: tenant.id,
+      branchId: branch.id,
       haircutId: haircut.id,
       coloringId: coloring.id,
       counter1Id: counter1.id,
@@ -288,7 +291,7 @@ describe('Queue (e2e, real database)', () => {
     expect(staff.body.waiting[0]).toMatchObject({ code: 'A004' });
     // Staff only, and only for the tenant's own branches.
     await api().get(`/tenants/${main.slug}/board`).expect(401);
-    await main.operator
+    await main.admin
       .get(`/tenants/${main.slug}/board?branchId=${randomUUID()}`)
       .expect(404);
 
@@ -347,5 +350,70 @@ describe('Queue (e2e, real database)', () => {
     await other.operator
       .post(`/tenants/${other.slug}/counters/${main.counter1Id}/call-next`)
       .expect(404);
+  });
+
+  it('keeps an operator to their own branch', async () => {
+    const db = database.db;
+    const [north] = await db
+      .insert(branches)
+      .values({ tenantId: main.tenantId, name: 'North' })
+      .returning();
+    const [nails] = await db
+      .insert(services)
+      .values({
+        tenantId: main.tenantId,
+        branchId: north.id,
+        name: 'Nails',
+        ticketPrefix: 'N',
+      })
+      .returning();
+    const [northCounter] = await db
+      .insert(counters)
+      .values({ tenantId: main.tenantId, branchId: north.id, name: 'North 01' })
+      .returning();
+    await db.insert(users).values({
+      tenantId: main.tenantId,
+      email: `north@${main.slug}.test`,
+      name: 'North',
+      passwordHash,
+      role: 'operator',
+      branchId: north.id,
+    });
+    const northOperator = request.agent(app.getHttpServer());
+    await northOperator
+      .post(`/tenants/${main.slug}/auth/login`)
+      .send({ email: `north@${main.slug}.test`, password: PASSWORD })
+      .expect(200);
+    const base = `/tenants/${main.slug}`;
+
+    const me = await northOperator.get(`${base}/auth/me`).expect(200);
+    expect(me.body.branchId).toBe(north.id);
+
+    // The board defaults to the operator's branch, not the tenant's first.
+    const board = await northOperator.get(`${base}/board`).expect(200);
+    expect(board.body.branch.id).toBe(north.id);
+    expect(board.body.counters.map((c: any) => c.name)).toEqual(['North 01']);
+    await northOperator
+      .get(`${base}/board?branchId=${main.branchId}`)
+      .expect(403);
+    await main.operator.get(`${base}/board?branchId=${north.id}`).expect(403);
+    await main.admin.get(`${base}/board?branchId=${north.id}`).expect(200);
+
+    await main.operator.get(`${base}/counters/${northCounter.id}`).expect(403);
+    await main.operator
+      .post(`${base}/counters/${northCounter.id}/call-next`)
+      .expect(403);
+
+    const ticket = await takeTicket(main, nails.id).expect(201);
+    const called = await northOperator
+      .post(`${base}/counters/${northCounter.id}/call-next`)
+      .expect(200);
+    expect(called.body.ticket.id).toBe(ticket.body.id);
+    const tickets = `${base}/tickets/${ticket.body.id}`;
+    await main.operator.post(`${tickets}/start`).expect(403);
+    await main.operator.post(`${tickets}/skip`).expect(403);
+    await northOperator.post(`${tickets}/start`).expect(200);
+    // Admins act on every branch.
+    await main.admin.post(`${tickets}/complete`).expect(200);
   });
 });
