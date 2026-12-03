@@ -1,0 +1,37 @@
+# Caddy site for Open Antree. Copy to /etc/caddy/Caddyfile, replace
+# antree.example.com with your domain and run `systemctl reload caddy`.
+# Caddy gets and renews the HTTPS certificate on its own; ports 80 and 443
+# must be reachable and the domain's A record must point at this server
+# (with any DNS provider proxy turned off).
+
+antree.example.com {
+	# The browser calls the API under /api; send it straight to the API so
+	# the event stream isn't proxied twice. The API sees the client's address
+	# in X-Forwarded-For and trusts it because Caddy runs on loopback.
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:4100
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy 127.0.0.1:3100
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	log {
+		output file /var/log/caddy/open-antree.log {
+			roll_size 10MiB
+			roll_keep 5
+		}
+	}
+}
+
+www.antree.example.com {
+	redir https://antree.example.com{uri} permanent
+}

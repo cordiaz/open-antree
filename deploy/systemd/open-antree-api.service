@@ -1,0 +1,23 @@
+[Unit]
+Description=Open Antree API
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=antree
+Group=antree
+WorkingDirectory=/srv/open-antree/apps/api
+EnvironmentFile=/etc/open-antree/production.env
+ExecStart=/usr/bin/node dist/main.js
+Restart=on-failure
+RestartSec=5
+# The API ends open event streams on SIGTERM; give it time to do so.
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
