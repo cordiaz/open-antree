@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { api, orNull } from "@/lib/api";
 import { requireUser, serverApi } from "@/lib/server-api";
 import { LogoutButton } from "../logout-button";
+import { OperatorBoard } from "./operator-board";
 import { OperatorConsole } from "./operator-console";
 
 export default async function OperatorPage({
@@ -10,7 +11,7 @@ export default async function OperatorPage({
   searchParams,
 }: PageProps<"/[tenant]/operator">) {
   const { tenant: slug } = await params;
-  const { counter: counterParam } = await searchParams;
+  const { counter: counterParam, branch: branchParam } = await searchParams;
   const counterId = typeof counterParam === "string" ? counterParam : null;
 
   const tenant = await orNull(api.tenant(slug));
@@ -26,6 +27,11 @@ export default async function OperatorPage({
   const counter = counterId
     ? await orNull(staffApi.counter(slug, counterId))
     : null;
+  // Without a counter: the board of the chosen branch (default the first).
+  const branch =
+    tenant.branches.find((b) => b.id === branchParam) ?? tenant.branches[0];
+  const board =
+    !counter && branch ? await staffApi.board(slug, branch.id) : null;
 
   return (
     <main className="min-h-screen bg-slate-100">
@@ -57,7 +63,7 @@ export default async function OperatorPage({
                     href={`/${slug}/operator`}
                     className="text-blue-600 hover:underline"
                   >
-                    Ganti counter
+                    Semua loket
                   </Link>
                 </>
               )}
@@ -83,32 +89,42 @@ export default async function OperatorPage({
         {counter ? (
           <OperatorConsole slug={slug} initialConsole={counter} />
         ) : (
-          <section className="mx-auto max-w-md rounded-2xl bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-slate-900">
-              Pilih counter
-            </h2>
+          <>
             {counterId && (
-              <p className="mt-2 text-sm text-red-600">
+              <p className="mb-4 rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">
                 Counter tidak ditemukan.
               </p>
             )}
-            {tenant.branches.map((branch) => (
-              <div key={branch.id} className="mt-5">
-                <p className="text-sm text-slate-500">{branch.name}</p>
-                <div className="mt-2 grid gap-2">
-                  {branch.counters.map((c) => (
-                    <Link
-                      key={c.id}
-                      href={`/${slug}/operator?counter=${c.id}`}
-                      className="rounded-lg border border-slate-300 px-4 py-3 font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      {c.name}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </section>
+            {tenant.branches.length > 1 && (
+              <nav className="mb-6 flex flex-wrap gap-2">
+                {tenant.branches.map((b) => (
+                  <Link
+                    key={b.id}
+                    href={`/${slug}/operator?branch=${b.id}`}
+                    className={
+                      b.id === branch?.id
+                        ? "rounded-full bg-blue-600 px-4 py-1.5 text-sm font-semibold text-white"
+                        : "rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                    }
+                  >
+                    {b.name}
+                  </Link>
+                ))}
+              </nav>
+            )}
+            {board ? (
+              // Keyed so switching branches starts from that branch's data.
+              <OperatorBoard
+                key={board.branch.id}
+                slug={slug}
+                initialBoard={board}
+              />
+            ) : (
+              <p className="rounded-2xl bg-white p-6 text-sm text-slate-500 shadow-sm">
+                Belum ada cabang aktif.
+              </p>
+            )}
+          </>
         )}
       </div>
     </main>

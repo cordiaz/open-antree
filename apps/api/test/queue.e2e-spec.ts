@@ -256,6 +256,42 @@ describe('Queue (e2e, real database)', () => {
         .sort((x: string, y: string) => x.localeCompare(y)),
     ).toEqual(['Counter 01', 'Counter 02']);
 
+    // The operator board shows every counter with its ticket, and the line.
+    await main.operator
+      .post(`/tenants/${main.slug}/tickets/${b.body.ticket.id}/start`)
+      .expect(200);
+    const staff = await main.operator
+      .get(`/tenants/${main.slug}/board`)
+      .expect(200);
+    expect(staff.body.counters).toEqual([
+      {
+        id: main.counter1Id,
+        name: 'Counter 01',
+        current: expect.objectContaining({
+          id: a.body.ticket.id,
+          code: a.body.ticket.code,
+          status: 'called',
+          service: 'Haircut',
+          servedAt: null,
+        }),
+      },
+      {
+        id: main.counter2Id,
+        name: 'Counter 02',
+        current: expect.objectContaining({
+          id: b.body.ticket.id,
+          status: 'serving',
+        }),
+      },
+    ]);
+    expect(staff.body.waiting).toHaveLength(9);
+    expect(staff.body.waiting[0]).toMatchObject({ code: 'A004' });
+    // Staff only, and only for the tenant's own branches.
+    await api().get(`/tenants/${main.slug}/board`).expect(401);
+    await main.operator
+      .get(`/tenants/${main.slug}/board?branchId=${randomUUID()}`)
+      .expect(404);
+
     await main.operator
       .post(`/tenants/${main.slug}/tickets/${a.body.ticket.id}/skip`)
       .expect(200);

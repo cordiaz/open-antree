@@ -44,6 +44,7 @@ All tenant endpoints are addressed by the tenant's `slug` and only ever touch th
 | GET | `/tenants/:slug/queue?branchId=` | Public queue board per service: tickets being served, number waiting, rough wait estimate. Defaults to the tenant's first branch |
 | POST | `/tenants/:slug/tickets` | Take a ticket: `{ serviceId, customerName?, customerPhone?, whatsappConsent? }` (`whatsappConsent: true` is required with a number while notifications are on) |
 | GET | `/tenants/:slug/tickets/:ticketId` | Ticket status, people ahead and estimated wait |
+| GET | `/tenants/:slug/board?branchId=` | Operator board: every active counter of the branch with the ticket it is handling (`current`, or `null` when free) and the branch's waiting line. Defaults to the first branch |
 | GET | `/tenants/:slug/counters/:counterId` | Operator console: the counter's current ticket and the branch's waiting line |
 | POST | `/tenants/:slug/counters/:counterId/call-next` | Call the oldest waiting ticket to this counter (optional `{ serviceId }`). `409` if the counter is still handling a ticket; `{ ticket: null }` if nobody is waiting |
 | POST | `/tenants/:slug/tickets/:ticketId/start` | `called` → `serving` |

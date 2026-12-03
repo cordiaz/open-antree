@@ -68,6 +68,24 @@ export type CounterConsole = {
   waiting: { id: string; code: string; service: string; createdAt: string }[];
 };
 
+// Every counter of a branch with the ticket it is handling, and the line.
+export type OperatorBoard = {
+  branch: { id: string; name: string };
+  counters: {
+    id: string;
+    name: string;
+    current: {
+      id: string;
+      code: string;
+      status: TicketStatus;
+      service: string;
+      calledAt: string | null;
+      servedAt: string | null;
+    } | null;
+  }[];
+  waiting: CounterConsole["waiting"];
+};
+
 export type BranchStats = {
   tenant: { slug: string; name: string };
   branch: { id: string; name: string };
@@ -212,6 +230,10 @@ export function createApi(init: RequestInit = {}) {
       }),
     counter: (slug: string, counterId: string) =>
       call<CounterConsole>(`${tenantPath(slug)}/counters/${counterId}`),
+    board: (slug: string, branchId?: string) =>
+      call<OperatorBoard>(
+        `${tenantPath(slug)}/board${branchId ? `?branchId=${branchId}` : ""}`,
+      ),
     callNext: (slug: string, counterId: string) =>
       call<{ ticket: Ticket | null }>(
         `${tenantPath(slug)}/counters/${counterId}/call-next`,
