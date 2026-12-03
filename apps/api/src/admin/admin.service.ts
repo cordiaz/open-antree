@@ -169,6 +169,7 @@ export class AdminService {
 
   async createUser(admin: AuthUser, dto: CreateUserDto) {
     const email = dto.email.trim().toLowerCase();
+    const branchId = await this.staffBranch(admin, dto.role, dto.branchId);
     const [user] = await uniqueOr409(
       this.db
         .insert(users)
@@ -177,6 +178,7 @@ export class AdminService {
           email,
           name: dto.name.trim(),
           role: dto.role,
+          branchId,
           passwordHash: await hashPassword(dto.password),
         })
         .returning(userColumns),
@@ -203,10 +205,28 @@ export class AdminService {
       );
     }
 
+    // Becoming an admin clears the branch; an operator always keeps one.
+    let branchId: string | null | undefined;
+    if (dto.role !== undefined || dto.branchId !== undefined) {
+      const [existing] = await this.db
+        .select({ role: users.role, branchId: users.branchId })
+        .from(users)
+        .where(and(eq(users.id, id), eq(users.tenantId, admin.tenant.id)));
+      if (!existing) {
+        throw new NotFoundException('Akun tidak ditemukan');
+      }
+      branchId = await this.staffBranch(
+        admin,
+        dto.role ?? existing.role,
+        dto.branchId ?? existing.branchId ?? undefined,
+      );
+    }
+
     const { password } = dto;
     const changes = requireChanges({
       name: dto.name?.trim(),
       role: dto.role,
+      branchId,
       isActive: dto.isActive,
       passwordHash: password ? await hashPassword(password) : undefined,
     });
@@ -228,6 +248,23 @@ export class AdminService {
       await this.events.publish(admin.tenant.id, { type: 'staff.updated' });
     }
     return user;
+  }
+
+  // The branch a staff account is tied to: an operator's (required, checked
+  // to belong to this tenant), or null for an admin.
+  private async staffBranch(
+    admin: AuthUser,
+    role: 'admin' | 'operator',
+    branchId: string | undefined,
+  ) {
+    if (role === 'admin') {
+      return null;
+    }
+    if (!branchId) {
+      throw new BadRequestException('Pilih cabang tempat operator bertugas');
+    }
+    await this.assertBranch(admin, branchId);
+    return branchId;
   }
 
   // Services and counters appear on customer and operator pages.
@@ -273,6 +310,7 @@ const userColumns = {
   email: users.email,
   name: users.name,
   role: users.role,
+  branchId: users.branchId,
   isActive: users.isActive,
   createdAt: users.createdAt,
 };

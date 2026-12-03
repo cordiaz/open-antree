@@ -18,6 +18,8 @@ export type AuthUser = {
   name: string;
   email: string;
   role: Role;
+  // Operators: the only branch they may work at. Admins: null (every branch).
+  branchId: string | null;
   tenant: { id: string; slug: string; name: string };
 };
 
@@ -108,6 +110,7 @@ function toAuthUser(
     name: user.name,
     email: user.email,
     role: user.role,
+    branchId: user.branchId,
     tenant: { id: tenant.id, slug: tenant.slug, name: tenant.name },
   };
 }

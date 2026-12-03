@@ -19,11 +19,11 @@ Open http://localhost:3000. With the demo seed (`pnpm --filter api db:seed`) the
 | `/` | Everyone | Landing page. Its demo buttons open `DEMO_TENANT` (default `salon-mawar` in development; hidden in production unless set) |
 | `/[tenant]/queue` | Customers | Pick a service, take a ticket, follow its status (ticket is remembered in the browser); optionally leave a WhatsApp number (with a consent checkbox) when the API has notifications on |
 | `/[tenant]/login` | Staff | Login for operators and admins; returns to the page that asked for it |
-| `/[tenant]/operator` | Operators, admins | Board of every counter in a branch (free, called or busy, with how long) beside the waiting line; call, start, skip and complete from one screen. `?branch=` picks the branch, `?counter=` opens one counter's screen |
+| `/[tenant]/operator` | Operators, admins | Board of every counter in a branch (free, called or busy, with how long) beside the waiting line; call, start, skip and complete from one screen. An operator sees only their own branch; an admin picks one with `?branch=`. `?counter=` opens one counter's screen |
 | `/[tenant]/admin` | Admins | Today's numbers for the branch and business details |
 | `/[tenant]/admin/services` | Admins | Add services, edit name / prefix / average minutes, activate or deactivate |
 | `/[tenant]/admin/counters` | Admins | Add, rename, activate or deactivate counters |
-| `/[tenant]/admin/users` | Admins | Add staff accounts, change name / role, reset passwords, activate or deactivate |
+| `/[tenant]/admin/users` | Admins | Add staff accounts, change name / role / an operator's branch, reset passwords, activate or deactivate |
 | `/[tenant]/admin/reports` | Admins | Tickets per day, arrival hours, per service / counter figures for a date range (presets or `?from=&to=&branch=`), with CSV download of the daily table |
 
 Pages render their first data on the server, then stay current through the API's live event stream (`lib/use-queue-events.ts`): on every queue change they refetch, usually within half a second. A "Live" indicator shows the connection; if the stream drops, the page reconnects with backoff (3 s up to 30 s) and refetches on reconnect. Polling every 30 s remains as a safety net.

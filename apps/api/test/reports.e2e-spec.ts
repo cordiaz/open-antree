@@ -111,6 +111,7 @@ describe('Reports (e2e, real database)', () => {
         name: 'Operator',
         passwordHash,
         role: 'operator',
+        branchId: main.id,
       },
     ]);
 

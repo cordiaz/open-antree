@@ -26,7 +26,7 @@ PostgreSQL via [Drizzle ORM](https://orm.drizzle.team). The schema lives in `src
 | `branches` | Locations of a tenant |
 | `services` | What customers queue for at a branch; `ticket_prefix` gives codes like `A023` |
 | `counters` | Desks/stations where operators serve tickets |
-| `users` | Staff accounts (`admin` or `operator`) of a tenant; email unique per tenant, password hashed with scrypt |
+| `users` | Staff accounts (`admin` or `operator`) of a tenant; email unique per tenant, password hashed with scrypt. An operator belongs to exactly one branch (`branch_id`); an admin to none |
 | `tickets` | Queue entries; numbering restarts daily per service (`service_date`, `number`) and `status` is `waiting`, `called`, `serving`, `completed`, `skipped` or `cancelled` |
 
 Every tenant-owned table has a `tenant_id` column so queries can always be scoped to one tenant.
@@ -44,7 +44,7 @@ All tenant endpoints are addressed by the tenant's `slug` and only ever touch th
 | GET | `/tenants/:slug/queue?branchId=` | Public queue board per service: tickets being served, number waiting, rough wait estimate. Defaults to the tenant's first branch |
 | POST | `/tenants/:slug/tickets` | Take a ticket: `{ serviceId, customerName?, customerPhone?, whatsappConsent? }` (`whatsappConsent: true` is required with a number while notifications are on) |
 | GET | `/tenants/:slug/tickets/:ticketId` | Ticket status, people ahead and estimated wait |
-| GET | `/tenants/:slug/board?branchId=` | Operator board: every active counter of the branch with the ticket it is handling (`current`, or `null` when free) and the branch's waiting line. Defaults to the first branch |
+| GET | `/tenants/:slug/board?branchId=` | Operator board: every active counter of the branch with the ticket it is handling (`current`, or `null` when free) and the branch's waiting line. Defaults to the operator's branch (for an admin, the first branch) |
 | GET | `/tenants/:slug/counters/:counterId` | Operator console: the counter's current ticket and the branch's waiting line |
 | POST | `/tenants/:slug/counters/:counterId/call-next` | Call the oldest waiting ticket to this counter (optional `{ serviceId }`). `409` if the counter is still handling a ticket; `{ ticket: null }` if nobody is waiting |
 | POST | `/tenants/:slug/tickets/:ticketId/start` | `called` → `serving` |
@@ -79,7 +79,7 @@ data: {"type":"ticket.called","branchId":"…","ticketId":"…","at":"2026-11-02
 | GET | `/tenants/:slug/auth/me` | The logged-in user, or `401` |
 
 - Sessions are random tokens stored in Redis (keyed by their SHA-256) for `SESSION_TTL_HOURS` (default 12). The cookie is `HttpOnly` and `SameSite=Lax`; set `COOKIE_SECURE=true` when served over HTTPS.
-- A session only works on its own tenant (`403` elsewhere). `admin` can do everything; `operator` can't read `/stats`.
+- A session only works on its own tenant (`403` elsewhere). `admin` can do everything; `operator` can't read `/stats` and only sees and handles its own branch (board, counters, tickets; `403` for another branch).
 - Deactivating a user (`users.is_active = false`) rejects their existing sessions immediately.
 - After 5 failed logins an account is locked for 15 minutes (`429`).
 
@@ -93,8 +93,8 @@ Admin-only endpoints for configuring a tenant. Nothing is hard-deleted: services
 | PATCH | `/tenants/:slug/admin/services/:id` | Change `name`, `ticketPrefix` (new tickets only), `avgServiceMinutes`, `isActive` |
 | GET / POST | `/tenants/:slug/admin/counters` | List / create `{ branchId, name }` |
 | PATCH | `/tenants/:slug/admin/counters/:id` | Change `name`, `isActive`; a counter handling a ticket can't be deactivated (`409`) |
-| GET / POST | `/tenants/:slug/admin/users` | List (never includes password hashes) / create `{ email, name, role, password }` |
-| PATCH | `/tenants/:slug/admin/users/:id` | Change `name`, `role`, `isActive`, `password` |
+| GET / POST | `/tenants/:slug/admin/users` | List (never includes password hashes) / create `{ email, name, role, branchId, password }`; `branchId` is required for an operator and ignored for an admin |
+| PATCH | `/tenants/:slug/admin/users/:id` | Change `name`, `role`, `branchId`, `isActive`, `password`; becoming an operator needs a branch, becoming an admin clears it |
 
 - Duplicate prefixes, counter names (per branch) and emails (per tenant) return `409`.
 - An admin can't deactivate or demote their own account, so a tenant always keeps an active admin.
@@ -110,10 +110,10 @@ USER_PASSWORD='...' pnpm tenant:create --slug salon-melati --name "Salon Melati"
 The slug is the business's URL (`/salon-melati/queue`): 3-63 lowercase letters, digits and hyphens. To add a staff account without the web app:
 
 ```bash
-USER_PASSWORD='...' pnpm user:create --tenant salon-melati --email budi@example.com --name "Budi" --role operator
+USER_PASSWORD='...' pnpm user:create --tenant salon-melati --email budi@example.com --name "Budi" --role operator --branch "Utama"
 ```
 
-Both scripts read the password from the environment so it stays out of shell history.
+An operator works at the `--branch` named (default: the first branch). Both scripts read the password from the environment so it stays out of shell history.
 
 ### Demo data
 

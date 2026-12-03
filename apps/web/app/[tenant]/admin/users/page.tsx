@@ -14,5 +14,12 @@ export default async function UsersPage({
   const me = await requireUser(slug, `/${slug}/admin/users`, ["admin"]);
   const users = await (await serverApi()).admin.users(slug);
 
-  return <UsersManager slug={slug} currentUserId={me.id} initialUsers={users} />;
+  return (
+    <UsersManager
+      slug={slug}
+      currentUserId={me.id}
+      initialUsers={users}
+      branches={tenant.branches.map(({ id, name }) => ({ id, name }))}
+    />
+  );
 }

@@ -24,12 +24,24 @@ export default async function OperatorPage({
     `/${slug}/operator${counterId ? `?counter=${counterId}` : ""}`,
   );
   const staffApi = await serverApi();
-  const counter = counterId
-    ? await orNull(staffApi.counter(slug, counterId))
+  // An operator works at one branch only (the API enforces it too).
+  const ownBranch = user.branchId
+    ? (tenant.branches.find((b) => b.id === user.branchId) ?? null)
     : null;
-  // Without a counter: the board of the chosen branch (default the first).
-  const branch =
-    tenant.branches.find((b) => b.id === branchParam) ?? tenant.branches[0];
+  const otherBranchCounter =
+    ownBranch !== null &&
+    counterId !== null &&
+    !ownBranch.counters.some((c) => c.id === counterId);
+  const counter =
+    counterId && !otherBranchCounter && (!user.branchId || ownBranch)
+      ? await orNull(staffApi.counter(slug, counterId))
+      : null;
+  // Without a counter: the operator's branch, or for an admin the chosen
+  // branch (default the first).
+  const branch = user.branchId
+    ? ownBranch
+    : (tenant.branches.find((b) => b.id === branchParam) ??
+      tenant.branches[0]);
   const board =
     !counter && branch ? await staffApi.board(slug, branch.id) : null;
 
@@ -92,10 +104,12 @@ export default async function OperatorPage({
           <>
             {counterId && (
               <p className="mb-4 rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">
-                Counter tidak ditemukan.
+                {otherBranchCounter
+                  ? `Loket ini ada di cabang lain. Akun Anda hanya untuk ${ownBranch?.name}.`
+                  : "Counter tidak ditemukan."}
               </p>
             )}
-            {tenant.branches.length > 1 && (
+            {!user.branchId && tenant.branches.length > 1 && (
               <nav className="mb-6 flex flex-wrap gap-2">
                 {tenant.branches.map((b) => (
                   <Link
@@ -121,7 +135,9 @@ export default async function OperatorPage({
               />
             ) : (
               <p className="rounded-2xl bg-white p-6 text-sm text-slate-500 shadow-sm">
-                Belum ada cabang aktif.
+                {user.branchId
+                  ? "Cabang tempat Anda bertugas sedang tidak aktif. Hubungi admin."
+                  : "Belum ada cabang aktif."}
               </p>
             )}
           </>

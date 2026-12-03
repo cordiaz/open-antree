@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   date,
   index,
   integer,
@@ -162,10 +163,19 @@ export const users = pgTable(
     // scrypt hash, see src/auth/password.ts.
     passwordHash: text('password_hash').notNull(),
     role: userRole('role').notNull(),
+    // The branch an operator works at; operators only see and handle that
+    // branch. Admins have none and manage every branch.
+    branchId: uuid('branch_id').references(() => branches.id),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex('users_tenant_email_uq').on(t.tenantId, t.email)],
+  (t) => [
+    uniqueIndex('users_tenant_email_uq').on(t.tenantId, t.email),
+    check(
+      'users_branch_role_ck',
+      sql`(${t.role} = 'operator') = (${t.branchId} IS NOT NULL)`,
+    ),
+  ],
 );
 
 export const notificationKind = pgEnum('notification_kind', [

@@ -9,7 +9,8 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { AuthGuard, Roles } from '../auth/auth.guard.js';
+import { AuthGuard, CurrentUser, Roles } from '../auth/auth.guard.js';
+import type { AuthUser } from '../auth/auth.service.js';
 import { CallNextDto } from './dto.js';
 import { QueueService } from './queue.service.js';
 
@@ -31,17 +32,19 @@ export class OperatorController {
   @Get('board')
   getBoard(
     @Param('slug') slug: string,
+    @CurrentUser() user: AuthUser,
     @Query('branchId', new ParseUUIDPipe({ optional: true })) branchId?: string,
   ) {
-    return this.queue.getBoard(slug, branchId);
+    return this.queue.getBoard(slug, user, branchId);
   }
 
   @Get('counters/:counterId')
   getCounter(
     @Param('slug') slug: string,
     @Param('counterId', ParseUUIDPipe) counterId: string,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.queue.getCounter(slug, counterId);
+    return this.queue.getCounter(slug, counterId, user);
   }
 
   @Post('counters/:counterId/call-next')
@@ -49,10 +52,11 @@ export class OperatorController {
   callNext(
     @Param('slug') slug: string,
     @Param('counterId', ParseUUIDPipe) counterId: string,
+    @CurrentUser() user: AuthUser,
     // The body is optional; Express 5 leaves it undefined when none is sent.
     @Body() dto?: CallNextDto,
   ) {
-    return this.queue.callNext(slug, counterId, dto);
+    return this.queue.callNext(slug, counterId, user, dto);
   }
 
   @Post('tickets/:ticketId/start')
@@ -60,8 +64,9 @@ export class OperatorController {
   start(
     @Param('slug') slug: string,
     @Param('ticketId', ParseUUIDPipe) ticketId: string,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.queue.transitionTicket(slug, ticketId, 'start');
+    return this.queue.transitionTicket(slug, ticketId, 'start', user);
   }
 
   @Post('tickets/:ticketId/complete')
@@ -69,8 +74,9 @@ export class OperatorController {
   complete(
     @Param('slug') slug: string,
     @Param('ticketId', ParseUUIDPipe) ticketId: string,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.queue.transitionTicket(slug, ticketId, 'complete');
+    return this.queue.transitionTicket(slug, ticketId, 'complete', user);
   }
 
   @Post('tickets/:ticketId/skip')
@@ -78,7 +84,8 @@ export class OperatorController {
   skip(
     @Param('slug') slug: string,
     @Param('ticketId', ParseUUIDPipe) ticketId: string,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.queue.transitionTicket(slug, ticketId, 'skip');
+    return this.queue.transitionTicket(slug, ticketId, 'skip', user);
   }
 }

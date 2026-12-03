@@ -64,6 +64,7 @@ describe('Auth (e2e, real database)', () => {
         name: 'Operator',
         passwordHash,
         role: 'operator',
+        branchId: branch.id,
       },
     ]);
     return { slug, tenantId: tenant.id, counterId: counter.id };
