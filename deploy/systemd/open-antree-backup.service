@@ -1,0 +1,7 @@
+[Unit]
+Description=Open Antree database backup
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/srv/open-antree/deploy/backup.sh

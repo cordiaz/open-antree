@@ -12,7 +12,10 @@ async function bootstrap() {
   app.enableShutdownHooks();
   // Allow the web app to call the API from the browser.
   app.enableCors({ origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' });
-  // 3000 is taken by apps/web in development.
-  await app.listen(process.env.API_PORT ?? 4000);
+  // 3000 is taken by apps/web in development. In production API_HOST=127.0.0.1
+  // keeps the API reachable only through the reverse proxy.
+  const port = process.env.API_PORT ?? 4000;
+  const host = process.env.API_HOST;
+  await (host ? app.listen(port, host) : app.listen(port));
 }
 await bootstrap();
