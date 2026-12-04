@@ -15,11 +15,14 @@ import type { AuthUser } from '../auth/auth.service.js';
 import { readSessionCookie } from '../auth/cookie.js';
 import { AdminService } from './admin.service.js';
 import {
+  CreateBranchDto,
   CreateCounterDto,
   CreateServiceDto,
   CreateUserDto,
   UpdateCounterDto,
+  UpdateBranchDto,
   UpdateServiceDto,
+  UpdateTenantDto,
   UpdateUserDto,
 } from './dto.js';
 
@@ -29,6 +32,30 @@ import {
 @Roles('admin')
 export class AdminController {
   constructor(private readonly admin: AdminService) {}
+
+  @Patch('tenant')
+  updateTenant(@CurrentUser() user: AuthUser, @Body() dto: UpdateTenantDto) {
+    return this.admin.updateTenant(user, dto);
+  }
+
+  @Get('branches')
+  listBranches(@CurrentUser() user: AuthUser) {
+    return this.admin.listBranches(user);
+  }
+
+  @Post('branches')
+  createBranch(@CurrentUser() user: AuthUser, @Body() dto: CreateBranchDto) {
+    return this.admin.createBranch(user, dto);
+  }
+
+  @Patch('branches/:id')
+  updateBranch(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateBranchDto,
+  ) {
+    return this.admin.updateBranch(user, id, dto);
+  }
 
   @Get('services')
   listServices(@CurrentUser() user: AuthUser) {

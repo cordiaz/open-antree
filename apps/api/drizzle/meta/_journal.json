@@ -43,6 +43,13 @@
       "when": 1796291233266,
       "tag": "0005_operator_branch",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796422150619,
+      "tag": "0006_branch_admin",
+      "breakpoints": true
     }
   ]
 }

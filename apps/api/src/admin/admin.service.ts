@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, sql } from 'drizzle-orm';
 import type { AuthUser } from '../auth/auth.service.js';
 import { hashPassword } from '../auth/password.js';
 import { SessionService } from '../auth/session.service.js';
@@ -14,15 +14,20 @@ import {
   branches,
   counters,
   services,
+  tenants,
   tickets,
   users,
 } from '../database/schema.js';
+import { serviceDateFor } from '../queue/service-date.js';
 import {
+  CreateBranchDto,
   CreateCounterDto,
   CreateServiceDto,
   CreateUserDto,
   UpdateCounterDto,
+  UpdateBranchDto,
   UpdateServiceDto,
+  UpdateTenantDto,
   UpdateUserDto,
 } from './dto.js';
 
@@ -42,6 +47,109 @@ export class AdminService {
 
   private get db() {
     return this.database.db;
+  }
+
+  // Business and branches
+
+  async updateTenant(admin: AuthUser, dto: UpdateTenantDto) {
+    const [tenant] = await this.db
+      .update(tenants)
+      .set({ name: dto.name.trim() })
+      .where(eq(tenants.id, admin.tenant.id))
+      .returning({ name: tenants.name });
+    await this.events.publish(admin.tenant.id, { type: 'config.updated' });
+    return tenant;
+  }
+
+  listBranches(admin: AuthUser) {
+    return this.db
+      .select(branchColumns)
+      .from(branches)
+      .where(eq(branches.tenantId, admin.tenant.id))
+      .orderBy(asc(branches.createdAt));
+  }
+
+  async createBranch(admin: AuthUser, dto: CreateBranchDto) {
+    const name = dto.name.trim();
+    const [branch] = await uniqueOr409(
+      this.db
+        .insert(branches)
+        .values({
+          tenantId: admin.tenant.id,
+          name,
+          address: dto.address?.trim() || null,
+        })
+        .returning(branchColumns),
+      `Cabang bernama "${name}" sudah ada`,
+    );
+    await this.configChanged(admin, branch.id);
+    return branch;
+  }
+
+  async updateBranch(admin: AuthUser, id: string, dto: UpdateBranchDto = {}) {
+    if (dto.isActive === false) {
+      await this.assertCanDeactivateBranch(admin, id);
+    }
+    const name = dto.name?.trim();
+    const changes = requireChanges({
+      name,
+      address:
+        dto.address === undefined ? undefined : dto.address.trim() || null,
+      isActive: dto.isActive,
+    });
+    const [branch] = await uniqueOr409(
+      this.db
+        .update(branches)
+        .set(changes)
+        .where(and(eq(branches.id, id), eq(branches.tenantId, admin.tenant.id)))
+        .returning(branchColumns),
+      `Cabang bernama "${name}" sudah ada`,
+    );
+    if (!branch) {
+      throw new NotFoundException('Cabang tidak ditemukan');
+    }
+    await this.configChanged(admin, branch.id);
+    return branch;
+  }
+
+  // A tenant keeps at least one active branch, and a branch with customers
+  // still in today's line stays open until they are served or skipped.
+  private async assertCanDeactivateBranch(admin: AuthUser, id: string) {
+    const [{ others }] = await this.db
+      .select({ others: count() })
+      .from(branches)
+      .where(
+        and(
+          eq(branches.tenantId, admin.tenant.id),
+          eq(branches.isActive, true),
+          sql`${branches.id} <> ${id}`,
+        ),
+      );
+    if (others === 0) {
+      throw new BadRequestException(
+        'Cabang terakhir yang aktif tidak bisa dinonaktifkan',
+      );
+    }
+    const [tenant] = await this.db
+      .select({ timezone: tenants.timezone })
+      .from(tenants)
+      .where(eq(tenants.id, admin.tenant.id));
+    const [{ active }] = await this.db
+      .select({ active: count() })
+      .from(tickets)
+      .where(
+        and(
+          eq(tickets.branchId, id),
+          eq(tickets.tenantId, admin.tenant.id),
+          eq(tickets.serviceDate, serviceDateFor(tenant.timezone)),
+          inArray(tickets.status, ['waiting', 'called', 'serving']),
+        ),
+      );
+    if (active > 0) {
+      throw new ConflictException(
+        `Masih ada ${active} antrean aktif hari ini di cabang ini; selesaikan atau lewati dulu`,
+      );
+    }
   }
 
   // Services
@@ -287,6 +395,13 @@ export class AdminService {
     }
   }
 }
+
+const branchColumns = {
+  id: branches.id,
+  name: branches.name,
+  address: branches.address,
+  isActive: branches.isActive,
+};
 
 const serviceColumns = {
   id: services.id,

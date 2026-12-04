@@ -100,13 +100,121 @@ describe('Admin management (e2e, real database)', () => {
   });
 
   it('is admin-only', async () => {
-    for (const path of ['services', 'counters', 'users']) {
+    for (const path of ['branches', 'services', 'counters', 'users']) {
       await api().get(`/tenants/${a.slug}/admin/${path}`).expect(401);
       await a.operator.get(`/tenants/${a.slug}/admin/${path}`).expect(403);
       await a.admin.get(`/tenants/${a.slug}/admin/${path}`).expect(200);
       // An admin of tenant A can't manage tenant B.
       await a.admin.get(`/tenants/${b.slug}/admin/${path}`).expect(403);
     }
+  });
+
+  it('manages the business name and branches', async () => {
+    const admin = `/tenants/${a.slug}/admin`;
+    const overview = async () =>
+      (await api().get(`/tenants/${a.slug}`).expect(200)).body;
+
+    const renamed = await a.admin
+      .patch(`${admin}/tenant`)
+      .send({ name: '  Salon Baru  ' })
+      .expect(200);
+    expect(renamed.body).toEqual({ name: 'Salon Baru' });
+    expect((await overview()).name).toBe('Salon Baru');
+    await a.admin.patch(`${admin}/tenant`).send({ name: ' ' }).expect(400);
+    await a.operator
+      .patch(`${admin}/tenant`)
+      .send({ name: 'Operator' })
+      .expect(403);
+
+    const created = await a.admin
+      .post(`${admin}/branches`)
+      .send({ name: 'Bandung', address: '  Jl. Braga 1  ' })
+      .expect(201);
+    expect(created.body).toMatchObject({
+      name: 'Bandung',
+      address: 'Jl. Braga 1',
+      isActive: true,
+    });
+    const bandung = created.body.id;
+    await a.admin
+      .post(`${admin}/branches`)
+      .send({ name: 'Bandung' })
+      .expect(409);
+    // Branch names are per tenant.
+    await b.admin
+      .post(`/tenants/${b.slug}/admin/branches`)
+      .send({ name: 'Bandung' })
+      .expect(201);
+    expect((await overview()).branches.map((x: any) => x.name)).toEqual([
+      'Main',
+      'Bandung',
+    ]);
+
+    const updated = await a.admin
+      .patch(`${admin}/branches/${bandung}`)
+      .send({ name: 'Bandung Dago', address: '' })
+      .expect(200);
+    expect(updated.body).toMatchObject({ name: 'Bandung Dago', address: null });
+    await a.admin.patch(`${admin}/branches/${bandung}`).send({}).expect(400);
+    await a.admin
+      .patch(`${admin}/branches/${bandung}`)
+      .send({ name: 'Main' })
+      .expect(409);
+    await b.admin
+      .patch(`/tenants/${b.slug}/admin/branches/${bandung}`)
+      .send({ name: 'Hijack' })
+      .expect(404);
+
+    // A customer waiting in the branch keeps it open.
+    const service = await a.admin
+      .post(`${admin}/services`)
+      .send({
+        branchId: bandung,
+        name: 'Creambath',
+        ticketPrefix: 'C',
+        avgServiceMinutes: 30,
+      })
+      .expect(201);
+    const counter = await a.admin
+      .post(`${admin}/counters`)
+      .send({ branchId: bandung, name: 'Dago 01' })
+      .expect(201);
+    const ticket = await api()
+      .post(`/tenants/${a.slug}/tickets`)
+      .send({ serviceId: service.body.id })
+      .expect(201);
+    await a.admin
+      .patch(`${admin}/branches/${bandung}`)
+      .send({ isActive: false })
+      .expect(409);
+    await a.admin
+      .post(`/tenants/${a.slug}/counters/${counter.body.id}/call-next`)
+      .expect(200);
+    await a.admin
+      .post(`/tenants/${a.slug}/tickets/${ticket.body.id}/complete`)
+      .expect(200);
+    await a.admin
+      .patch(`${admin}/branches/${bandung}`)
+      .send({ isActive: false })
+      .expect(200);
+    expect((await overview()).branches.map((x: any) => x.name)).toEqual([
+      'Main',
+    ]);
+    const list = await a.admin.get(`${admin}/branches`).expect(200);
+    expect(list.body.map((x: any) => [x.name, x.isActive])).toEqual([
+      ['Main', true],
+      ['Bandung Dago', false],
+    ]);
+
+    // The last active branch stays.
+    await a.admin
+      .patch(`${admin}/branches/${a.branchId}`)
+      .send({ isActive: false })
+      .expect(400);
+    await a.admin
+      .patch(`${admin}/branches/${bandung}`)
+      .send({ isActive: true })
+      .expect(200);
   });
 
   it('manages services and reflects them on the customer page', async () => {
@@ -188,7 +296,9 @@ describe('Admin management (e2e, real database)', () => {
       .send({ serviceId })
       .expect(404);
     const list = await a.admin.get(base).expect(200);
-    expect(list.body).toHaveLength(1);
+    expect(
+      list.body.filter((s: any) => s.branchId === a.branchId),
+    ).toHaveLength(1);
     expect(list.body[0].isActive).toBe(false);
 
     // Tenant B's admin can't touch it through their own tenant.

@@ -17,10 +17,11 @@ Open http://localhost:3000. With the demo seed (`pnpm --filter api db:seed`) the
 | Path | For | Description |
 | --- | --- | --- |
 | `/` | Everyone | Landing page. Its demo buttons open `DEMO_TENANT` (default `salon-mawar` in development; hidden in production unless set) |
-| `/[tenant]/queue` | Customers | Pick a service, take a ticket, follow its status (ticket is remembered in the browser); optionally leave a WhatsApp number (with a consent checkbox) when the API has notifications on |
+| `/[tenant]/queue` | Customers | With several branches, pick a branch first (`?branch=` links straight to one, e.g. from a QR code at that location; a returning customer is pointed to their ticket's branch). Pick a service, take a ticket, follow its status (ticket is remembered in the browser); optionally leave a WhatsApp number (with a consent checkbox) when the API has notifications on |
 | `/[tenant]/login` | Staff | Login for operators and admins; returns to the page that asked for it |
 | `/[tenant]/operator` | Operators, admins | Board of every counter in a branch (free, called or busy, with how long) beside the waiting line; call, start, skip and complete from one screen. An operator sees only their own branch; an admin picks one with `?branch=`. `?counter=` opens one counter's screen |
 | `/[tenant]/admin` | Admins | Today's numbers for the branch and business details |
+| `/[tenant]/admin/branches` | Admins | Rename the business; add branches, edit name / address, activate or deactivate |
 | `/[tenant]/admin/services` | Admins | Add services, edit name / prefix / average minutes, activate or deactivate |
 | `/[tenant]/admin/counters` | Admins | Add, rename, activate or deactivate counters |
 | `/[tenant]/admin/users` | Admins | Add staff accounts, change name / role / an operator's branch, reset passwords, activate or deactivate |

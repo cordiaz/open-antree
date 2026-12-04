@@ -6,12 +6,12 @@ import { formatMinutes, statusLabel } from "@/lib/labels";
 import { usePolling } from "@/lib/use-polling";
 import { FALLBACK_POLL_MS, useQueueEvents } from "@/lib/use-queue-events";
 import { LiveIndicator } from "../live-indicator";
-const FINISHED: Ticket["status"][] = ["completed", "skipped", "cancelled"];
+export const FINISHED: Ticket["status"][] = ["completed", "skipped", "cancelled"];
 
 // The customer's ticket id is kept in localStorage so a refresh keeps it.
 const storageKey = (slug: string) => `open-antree:${slug}:ticket`;
 
-function readStoredTicketId(slug: string): string | null {
+export function readStoredTicketId(slug: string): string | null {
   try {
     return localStorage.getItem(storageKey(slug));
   } catch {
@@ -44,7 +44,11 @@ export function QueueClient({
   // Shown in the consent text.
   retentionDays: number;
 }) {
-  const fetchQueue = useCallback(() => api.queue(slug), [slug]);
+  const branchId = initialQueue.branch.id;
+  const fetchQueue = useCallback(
+    () => api.queue(slug, branchId),
+    [slug, branchId],
+  );
   const { data: queue, refresh: refreshQueue } = usePolling(
     fetchQueue,
     FALLBACK_POLL_MS,
