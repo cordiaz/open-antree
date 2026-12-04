@@ -1,0 +1,9 @@
+[Unit]
+Description=Open Antree health check
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/open-antree/ops.env
+ExecStart=/srv/open-antree/deploy/healthcheck.sh
