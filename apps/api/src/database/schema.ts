@@ -75,6 +75,9 @@ export const services = pgTable(
     ticketPrefix: varchar('ticket_prefix', { length: 4 }).notNull(),
     // Used to estimate waiting time.
     avgServiceMinutes: integer('avg_service_minutes').notNull().default(15),
+    // Fixed session length, e.g. 60 for an hour of table rental: the operator
+    // board counts down and flags sessions that run over. Null: no limit.
+    sessionMinutes: integer('session_minutes'),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: createdAt(),
   },

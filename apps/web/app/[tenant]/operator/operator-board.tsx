@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type OperatorBoard as Board } from "@/lib/api";
 import { redirectToLoginIfUnauthorized } from "@/lib/session-client";
 import { useLiveData } from "@/lib/use-queue-events";
@@ -66,6 +66,11 @@ export function OperatorBoard({
   const called = data.counters.filter(
     (c) => c.current?.status === "called",
   ).length;
+  const overdue =
+    now === null
+      ? []
+      : data.counters.filter((c) => session(c.current, now)?.over);
+  useOverdueAlert(overdue.map((c) => c.current!.id));
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
@@ -95,6 +100,14 @@ export function OperatorBoard({
             <span className="font-semibold text-blue-700">
               {data.counters.length - free - called} terisi
             </span>
+            {overdue.length > 0 && (
+              <>
+                {" · "}
+                <span className="font-semibold text-red-700">
+                  {overdue.length} waktu habis
+                </span>
+              </>
+            )}
           </p>
         </div>
 
@@ -170,16 +183,22 @@ const cardStyle = {
   free: "border-emerald-300",
   called: "border-amber-400",
   serving: "border-blue-400",
+  ending: "border-orange-400",
+  over: "border-red-500 bg-red-50",
 };
 const badgeStyle = {
   free: "bg-emerald-100 text-emerald-800",
   called: "bg-amber-100 text-amber-800",
   serving: "bg-blue-100 text-blue-800",
+  ending: "bg-orange-100 text-orange-800",
+  over: "bg-red-600 text-white",
 };
 const badgeLabel = {
   free: "Kosong",
   called: "Dipanggil",
   serving: "Terisi",
+  ending: "Hampir habis",
+  over: "Waktu habis",
 };
 
 function CounterCard({
@@ -200,15 +219,20 @@ function CounterCard({
   onTransition: (action: "start" | "complete" | "skip") => void;
 }) {
   const ticket = counter.current;
+  const timer = now === null ? null : session(ticket, now);
   const state = !ticket
     ? "free"
     : ticket.status === "called"
       ? "called"
-      : "serving";
+      : timer?.over
+        ? "over"
+        : timer && timer.minutesLeft <= ENDING_MINUTES
+          ? "ending"
+          : "serving";
 
   return (
     <article
-      className={`flex flex-col rounded-2xl border-2 bg-white p-5 shadow-sm ${cardStyle[state]}`}
+      className={`flex flex-col rounded-2xl border-2 p-5 shadow-sm ${state === "over" ? "" : "bg-white"} ${cardStyle[state]}`}
     >
       <div className="flex items-start justify-between gap-2">
         <h3 className="font-semibold text-slate-900">{counter.name}</h3>
@@ -303,14 +327,14 @@ function BoardButton({
   );
 }
 
-// Current time, updated every 30 s. Null until mounted, so server and
+// Current time, updated every 15 s. Null until mounted, so server and
 // browser (which may be in different time zones) render the same HTML.
 function useNow() {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     const tick = () => setNow(Date.now());
     tick();
-    const timer = setInterval(tick, 30_000);
+    const timer = setInterval(tick, 15_000);
     return () => clearInterval(timer);
   }, []);
   return now;
@@ -325,12 +349,74 @@ const clock = (iso: string) =>
     minute: "2-digit",
   });
 
-// "dipanggil 2 mnt lalu", or "mulai 14.05 · 35 mnt" once being served.
+// A session counts as ending this many minutes before its time is up.
+const ENDING_MINUTES = 5;
+
+// Countdown of a ticket being served for a service with a fixed session
+// length (e.g. an hour of table rental); null otherwise.
+function session(ticket: Counter["current"], now: number) {
+  if (
+    ticket?.status !== "serving" ||
+    !ticket.servedAt ||
+    !ticket.sessionMinutes
+  ) {
+    return null;
+  }
+  const elapsed = now - new Date(ticket.servedAt).getTime();
+  const left = ticket.sessionMinutes * 60_000 - elapsed;
+  return {
+    over: left <= 0,
+    // Rounded up while running ("sisa 1 mnt" until it ends), down after.
+    minutesLeft: Math.ceil(left / 60_000),
+    minutesOver: Math.floor(-left / 60_000),
+  };
+}
+
+// "dipanggil 2 mnt lalu", or once being served "mulai 14.05 · 35 mnt", with
+// a session length "mulai 14.05 · sisa 25 mnt" / "lewat 3 mnt".
 function since(ticket: NonNullable<Counter["current"]>, now: number) {
+  const timer = session(ticket, now);
+  if (timer && ticket.servedAt) {
+    return `mulai ${clock(ticket.servedAt)} · ${
+      timer.over
+        ? `lewat ${timer.minutesOver} mnt`
+        : `sisa ${timer.minutesLeft} mnt`
+    }`;
+  }
   if (ticket.status === "serving" && ticket.servedAt) {
     return `mulai ${clock(ticket.servedAt)} · ${minutesSince(ticket.servedAt, now)} mnt`;
   }
   return ticket.calledAt
     ? `dipanggil ${minutesSince(ticket.calledAt, now)} mnt lalu`
     : "";
+}
+
+// Two short beeps whenever a session runs over, once per ticket. Browsers
+// only play sound after the operator has interacted with the page, which
+// they have by the time they started the session.
+function useOverdueAlert(ticketIds: string[]) {
+  const alerted = useRef(new Set<string>());
+  const key = ticketIds.join(",");
+  useEffect(() => {
+    const fresh = ticketIds.filter((id) => !alerted.current.has(id));
+    if (fresh.length === 0) return;
+    fresh.forEach((id) => alerted.current.add(id));
+    try {
+      const audio = new AudioContext();
+      [0, 0.35].forEach((start) => {
+        const tone = audio.createOscillator();
+        const gain = audio.createGain();
+        tone.frequency.value = 880;
+        gain.gain.value = 0.2;
+        tone.connect(gain).connect(audio.destination);
+        tone.start(audio.currentTime + start);
+        tone.stop(audio.currentTime + start + 0.2);
+      });
+      setTimeout(() => void audio.close(), 1000);
+    } catch {
+      // No audio available; the red card still shows it.
+    }
+    // `key` stands for ticketIds, which is a new array on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 }

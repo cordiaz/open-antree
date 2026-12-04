@@ -437,6 +437,7 @@ export class QueueService {
           status: tickets.status,
           counterId: tickets.counterId,
           service: services.name,
+          sessionMinutes: services.sessionMinutes,
           calledAt: tickets.calledAt,
           servedAt: tickets.servedAt,
         })
@@ -485,6 +486,7 @@ export class QueueService {
                 code: ticket.code,
                 status: ticket.status,
                 service: ticket.service,
+                sessionMinutes: ticket.sessionMinutes,
                 calledAt: ticket.calledAt,
                 servedAt: ticket.servedAt,
               }

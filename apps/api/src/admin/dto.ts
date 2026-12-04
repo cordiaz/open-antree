@@ -89,6 +89,13 @@ export class CreateServiceDto {
   @Min(1)
   @Max(480)
   avgServiceMinutes: number;
+
+  // Fixed session length (e.g. table rental); null removes it.
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(720)
+  sessionMinutes?: number | null;
 }
 
 export class UpdateServiceDto {
@@ -108,6 +115,13 @@ export class UpdateServiceDto {
   @Min(1)
   @Max(480)
   avgServiceMinutes?: number;
+
+  // Fixed session length (e.g. table rental); null removes it.
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(720)
+  sessionMinutes?: number | null;
 
   @IsOptional()
   @IsBoolean()
