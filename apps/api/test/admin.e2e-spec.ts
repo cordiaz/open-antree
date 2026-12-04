@@ -6,6 +6,7 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { hashPassword } from './../src/auth/password.js';
+import { minuteOfDay } from './../src/queue/opening-hours.js';
 import { DatabaseService } from './../src/database/database.service.js';
 import { branches, tenants, users } from './../src/database/schema.js';
 
@@ -200,6 +201,11 @@ describe('Admin management (e2e, real database)', () => {
     expect((await overview()).branches.map((x: any) => x.name)).toEqual([
       'Main',
     ]);
+    // Its services no longer hand out tickets.
+    await api()
+      .post(`/tenants/${a.slug}/tickets`)
+      .send({ serviceId: service.body.id })
+      .expect(404);
     const list = await a.admin.get(`${admin}/branches`).expect(200);
     expect(list.body.map((x: any) => [x.name, x.isActive])).toEqual([
       ['Main', true],
@@ -215,6 +221,70 @@ describe('Admin management (e2e, real database)', () => {
       .patch(`${admin}/branches/${bandung}`)
       .send({ isActive: true })
       .expect(200);
+  });
+
+  it('hands out tickets only within opening hours', async () => {
+    const admin = `/tenants/${a.slug}/admin`;
+    const branch = await a.admin
+      .post(`${admin}/branches`)
+      .send({ name: 'Jam Buka', opensAt: '06:00' })
+      .expect(400);
+    expect(branch.body.message).toContain('kosongkan keduanya');
+    const created = await a.admin
+      .post(`${admin}/branches`)
+      .send({ name: 'Jam Buka' })
+      .expect(201);
+    expect(created.body).toMatchObject({ opensAt: null, closesAt: null });
+    const id = created.body.id;
+    const service = await a.admin
+      .post(`${admin}/services`)
+      .send({
+        branchId: id,
+        name: 'Meja',
+        ticketPrefix: 'M',
+        avgServiceMinutes: 60,
+      })
+      .expect(201);
+    const take = () =>
+      api()
+        .post(`/tenants/${a.slug}/tickets`)
+        .send({ serviceId: service.body.id });
+    const queue = async () =>
+      (await api().get(`/tenants/${a.slug}/queue?branchId=${id}`).expect(200))
+        .body.branch;
+    const setHours = (opensAt: string | null, closesAt: string | null) =>
+      a.admin.patch(`${admin}/branches/${id}`).send({ opensAt, closesAt });
+
+    await setHours('25:00', '22:00').expect(400);
+    await setHours('06:00', '06:00').expect(400);
+
+    // Hours relative to now in Jakarta, so the test passes at any time.
+    const now = minuteOfDay('Asia/Jakarta');
+    const hhmm = (minutes: number) => {
+      const m = (minutes + 1440) % 1440;
+      return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    };
+    await setHours(hhmm(now + 120), hhmm(now + 180)).expect(200);
+    expect(await queue()).toMatchObject({
+      open: false,
+      hours: { opensAt: hhmm(now + 120), closesAt: hhmm(now + 180) },
+    });
+    const closed = await take().expect(409);
+    expect(closed.body.message).toMatch(
+      /^Pengambilan nomor sedang tutup\. Buka pukul \d\d\.\d\d-\d\d\.\d\d WIB\.$/,
+    );
+
+    // Open now (a window that may run past midnight).
+    await setHours(hhmm(now - 60), hhmm(now + 60)).expect(200);
+    expect((await queue()).open).toBe(true);
+    await take().expect(201);
+
+    await setHours(null, null).expect(200);
+    expect(await queue()).toMatchObject({ open: true, hours: null });
+    await a.admin
+      .patch(`${admin}/branches/${id}`)
+      .send({ isActive: false })
+      .expect(409);
   });
 
   it('manages services and reflects them on the customer page', async () => {

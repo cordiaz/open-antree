@@ -73,6 +73,11 @@ export function OperatorBoard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold text-slate-900">
             Meja / loket · {data.branch.name}
+            {!data.branch.open && (
+              <span className="ml-2 rounded-full bg-amber-100 px-2.5 py-0.5 align-middle text-xs font-semibold text-amber-800">
+                Pengambilan nomor tutup
+              </span>
+            )}
           </h2>
           <p className="text-sm text-slate-500">
             <span className="font-semibold text-emerald-700">

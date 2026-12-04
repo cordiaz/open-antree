@@ -6,6 +6,9 @@ import { api, type ManagedBranch } from "@/lib/api";
 import { redirectToLoginIfUnauthorized } from "@/lib/session-client";
 import { ActiveBadge, Button, Card, errorMessage, inputClass } from "../ui";
 
+// Time inputs sized to their content rather than the full row.
+const timeClass = `${inputClass.replace("w-full ", "")} w-32`;
+
 export function BranchesManager({
   slug,
   tenantName,
@@ -42,7 +45,7 @@ export function BranchesManager({
 
       <Card
         title={`Cabang (${branches.length})`}
-        description="Cabang nonaktif hilang dari halaman pelanggan dan operator. Cabang yang masih punya antrean hari ini, atau cabang aktif terakhir, tidak bisa dinonaktifkan."
+        description="Di luar jam ambil nomor, pelanggan tidak bisa mengambil nomor; operator tetap bisa melayani antrean yang tersisa. Cabang nonaktif hilang dari halaman pelanggan dan operator. Cabang yang masih punya antrean hari ini, atau cabang aktif terakhir, tidak bisa dinonaktifkan."
       >
         <div className="divide-y divide-slate-100">
           {branches.map((branch) => (
@@ -191,10 +194,15 @@ function BranchRow({
 }) {
   const [name, setName] = useState(branch.name);
   const [address, setAddress] = useState(branch.address ?? "");
+  const [opensAt, setOpensAt] = useState(branch.opensAt ?? "");
+  const [closesAt, setClosesAt] = useState(branch.closesAt ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const changed =
-    name.trim() !== branch.name || address.trim() !== (branch.address ?? "");
+    name.trim() !== branch.name ||
+    address.trim() !== (branch.address ?? "") ||
+    opensAt !== (branch.opensAt ?? "") ||
+    closesAt !== (branch.closesAt ?? "");
 
   async function save(body: Parameters<typeof api.admin.updateBranch>[2]) {
     setBusy(true);
@@ -204,6 +212,8 @@ function BranchRow({
       onSaved(updated);
       setName(updated.name);
       setAddress(updated.address ?? "");
+      setOpensAt(updated.opensAt ?? "");
+      setClosesAt(updated.closesAt ?? "");
     } catch (e) {
       if (!redirectToLoginIfUnauthorized(e)) setError(errorMessage(e));
     } finally {
@@ -233,7 +243,14 @@ function BranchRow({
         <Button
           variant="primary"
           disabled={!changed || !name.trim() || busy}
-          onClick={() => save({ name: name.trim(), address: address.trim() })}
+          onClick={() =>
+            save({
+              name: name.trim(),
+              address: address.trim(),
+              opensAt: opensAt || null,
+              closesAt: closesAt || null,
+            })
+          }
         >
           Simpan
         </Button>
@@ -243,6 +260,38 @@ function BranchRow({
         >
           {branch.isActive ? "Nonaktifkan" : "Aktifkan"}
         </Button>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+        <span>Ambil nomor dari</span>
+        <input
+          type="time"
+          aria-label={`Jam buka ${branch.name}`}
+          className={timeClass}
+          value={opensAt}
+          onChange={(e) => setOpensAt(e.target.value)}
+        />
+        <span>sampai last order</span>
+        <input
+          type="time"
+          aria-label={`Last order ${branch.name}`}
+          className={timeClass}
+          value={closesAt}
+          onChange={(e) => setClosesAt(e.target.value)}
+        />
+        {opensAt || closesAt ? (
+          <button
+            type="button"
+            className="text-blue-600 hover:underline"
+            onClick={() => {
+              setOpensAt("");
+              setClosesAt("");
+            }}
+          >
+            Buka 24 jam
+          </button>
+        ) : (
+          <span className="text-slate-400">(kosong: buka 24 jam)</span>
+        )}
       </div>
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
     </div>

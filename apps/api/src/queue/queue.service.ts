@@ -22,6 +22,7 @@ import {
   tickets,
 } from '../database/schema.js';
 import { CallNextDto, CreateTicketDto } from './dto.js';
+import { formatHours, hoursOf, isOpen, zoneLabel } from './opening-hours.js';
 import { serviceDateFor, ticketCode } from './service-date.js';
 
 type Tenant = typeof tenants.$inferSelect;
@@ -128,6 +129,8 @@ export class QueueService {
         id: branch.id,
         name: branch.name,
         address: branch.address,
+        hours: hoursOf(branch),
+        open: isOpen(hoursOf(branch), tenant.timezone),
         services: serviceRows
           .filter((service) => service.branchId === branch.id)
           .map((service) => ({
@@ -178,7 +181,13 @@ export class QueueService {
 
     return {
       tenant: { slug: tenant.slug, name: tenant.name },
-      branch: { id: branch.id, name: branch.name },
+      branch: {
+        id: branch.id,
+        name: branch.name,
+        hours: hoursOf(branch),
+        // Whether customers can take a ticket right now.
+        open: isOpen(hoursOf(branch), tenant.timezone),
+      },
       serviceDate,
       services: serviceRows.map((service) => {
         const own = openTickets.filter((t) => t.serviceId === service.id);
@@ -210,8 +219,22 @@ export class QueueService {
           eq(services.isActive, true),
         ),
       );
-    if (!service) {
+    const [branch] = service
+      ? await this.db
+          .select()
+          .from(branches)
+          .where(
+            and(eq(branches.id, service.branchId), eq(branches.isActive, true)),
+          )
+      : [];
+    if (!service || !branch) {
       throw new NotFoundException('Layanan tidak ditemukan');
+    }
+    const hours = hoursOf(branch);
+    if (!isOpen(hours, tenant.timezone)) {
+      throw new ConflictException(
+        `Pengambilan nomor sedang tutup. Buka pukul ${formatHours(hours!)} ${zoneLabel(tenant.timezone)}.`,
+      );
     }
 
     // Only kept when notifications are on; otherwise there's no use for it.
@@ -447,7 +470,11 @@ export class QueueService {
     ]);
 
     return {
-      branch: { id: branch.id, name: branch.name },
+      branch: {
+        id: branch.id,
+        name: branch.name,
+        open: isOpen(hoursOf(branch), tenant.timezone),
+      },
       counters: counterRows.map((counter) => {
         const ticket = active.find((t) => t.counterId === counter.id);
         return {

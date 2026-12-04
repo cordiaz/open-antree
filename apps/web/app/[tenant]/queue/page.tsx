@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { api, orNull } from "@/lib/api";
+import { formatHours } from "@/lib/labels";
 import { QueueClient } from "./queue-client";
 import { ResumeTicket } from "./resume-ticket";
 
@@ -36,6 +37,11 @@ export default async function QueuePage({
               {queue ? `${queue.branch.name} · ` : ""}Ambil nomor antrian
               secara online
             </p>
+            {queue?.branch.hours && queue.branch.open && (
+              <p className="mt-1 text-sm text-slate-500">
+                Buka {formatHours(queue.branch.hours, tenant.timezone)}
+              </p>
+            )}
             {queue && tenant.branches.length > 1 && (
               <Link
                 href={`/${slug}/queue`}
@@ -54,6 +60,7 @@ export default async function QueuePage({
               initialQueue={queue}
               whatsapp={tenant.whatsapp}
               retentionDays={tenant.customerDataRetentionDays}
+              timezone={tenant.timezone}
             />
           ) : (
             <div className="mt-6">
@@ -79,6 +86,14 @@ export default async function QueuePage({
                     {b.address && (
                       <span className="mt-0.5 block text-sm text-slate-500">
                         {b.address}
+                      </span>
+                    )}
+                    {b.hours && (
+                      <span
+                        className={`mt-0.5 block text-sm ${b.open ? "text-slate-500" : "text-amber-700"}`}
+                      >
+                        {b.open ? "Buka" : "Tutup · buka"}{" "}
+                        {formatHours(b.hours, tenant.timezone)}
                       </span>
                     )}
                   </Link>

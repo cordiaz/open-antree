@@ -43,12 +43,20 @@ export const branches = pgTable(
       .references(() => tenants.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     address: text('address'),
+    // When customers can take tickets ("HH:MM", tenant timezone; closesAt is
+    // the last order). Both empty: always open. See queue/opening-hours.ts.
+    opensAt: varchar('opens_at', { length: 5 }),
+    closesAt: varchar('closes_at', { length: 5 }),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: createdAt(),
   },
   (t) => [
     index('branches_tenant_id_idx').on(t.tenantId),
     uniqueIndex('branches_tenant_name_uq').on(t.tenantId, t.name),
+    check(
+      'branches_hours_ck',
+      sql`(${t.opensAt} IS NULL) = (${t.closesAt} IS NULL)`,
+    ),
   ],
 );
 

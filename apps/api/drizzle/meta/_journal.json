@@ -50,6 +50,13 @@
       "when": 1796422150619,
       "tag": "0006_branch_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796422958500,
+      "tag": "0007_opening_hours",
+      "breakpoints": true
     }
   ]
 }

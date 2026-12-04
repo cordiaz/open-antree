@@ -78,6 +78,7 @@ export class AdminService {
           tenantId: admin.tenant.id,
           name,
           address: dto.address?.trim() || null,
+          ...openingHours(dto),
         })
         .returning(branchColumns),
       `Cabang bernama "${name}" sudah ada`,
@@ -95,6 +96,7 @@ export class AdminService {
       name,
       address:
         dto.address === undefined ? undefined : dto.address.trim() || null,
+      ...openingHours(dto),
       isActive: dto.isActive,
     });
     const [branch] = await uniqueOr409(
@@ -400,8 +402,32 @@ const branchColumns = {
   id: branches.id,
   name: branches.name,
   address: branches.address,
+  opensAt: branches.opensAt,
+  closesAt: branches.closesAt,
   isActive: branches.isActive,
 };
+
+// Opening hours from a branch DTO: both times, both null (always open), or
+// neither given (unchanged).
+function openingHours(dto: {
+  opensAt?: string | null;
+  closesAt?: string | null;
+}) {
+  if (dto.opensAt === undefined && dto.closesAt === undefined) {
+    return {};
+  }
+  const opensAt = dto.opensAt ?? null;
+  const closesAt = dto.closesAt ?? null;
+  if ((opensAt === null) !== (closesAt === null)) {
+    throw new BadRequestException(
+      'Isi jam buka dan jam last order, atau kosongkan keduanya',
+    );
+  }
+  if (opensAt !== null && opensAt === closesAt) {
+    throw new BadRequestException('Jam buka dan last order tidak boleh sama');
+  }
+  return { opensAt, closesAt };
+}
 
 const serviceColumns = {
   id: services.id,

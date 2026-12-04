@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api, type QueueBoard, type Ticket } from "@/lib/api";
-import { formatMinutes, statusLabel } from "@/lib/labels";
+import { formatHours, formatMinutes, statusLabel } from "@/lib/labels";
 import { usePolling } from "@/lib/use-polling";
 import { FALLBACK_POLL_MS, useQueueEvents } from "@/lib/use-queue-events";
 import { LiveIndicator } from "../live-indicator";
@@ -36,9 +36,11 @@ export function QueueClient({
   initialQueue,
   whatsapp,
   retentionDays,
+  timezone,
 }: {
   slug: string;
   initialQueue: QueueBoard;
+  timezone: string;
   // Offer WhatsApp notifications (the API has a provider configured).
   whatsapp: boolean;
   // Shown in the consent text.
@@ -157,6 +159,14 @@ export function QueueClient({
           onStartOver={startOver}
           finished={FINISHED.includes(ticket.status)}
         />
+      ) : !queue.branch.open && queue.branch.hours ? (
+        <div className="mt-8 rounded-xl bg-amber-50 px-4 py-5 text-center text-amber-900">
+          <p className="font-semibold">Pengambilan nomor sedang tutup</p>
+          <p className="mt-1 text-sm">
+            Buka pukul {formatHours(queue.branch.hours, timezone)}. Silakan
+            kembali lagi nanti.
+          </p>
+        </div>
       ) : (
         <div className="mt-8 space-y-4">
           <div>
