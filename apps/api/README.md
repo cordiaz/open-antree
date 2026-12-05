@@ -41,8 +41,8 @@ All tenant endpoints are addressed by the tenant's `slug` and only ever touch th
 | --- | --- | --- |
 | GET | `/health` | `200` with `{ status: "ok", checks: { database, redis } }` when both are reachable, `503` naming the one that is down otherwise |
 | GET | `/tenants/:slug` | Tenant with its active branches, services and counters |
-| GET | `/tenants/:slug/queue?branchId=` | Public queue board per service: tickets being served, number waiting, rough wait estimate. Defaults to the tenant's first branch |
-| POST | `/tenants/:slug/tickets` | Take a ticket: `{ serviceId, customerName?, customerPhone?, whatsappConsent? }` (`whatsappConsent: true` is required with a number while notifications are on) |
+| GET | `/tenants/:slug/queue?branchId=` | Public queue board per service: tickets being served, number waiting, rough wait estimate. Includes the branch's opening hours and whether it is open now. Defaults to the tenant's first branch |
+| POST | `/tenants/:slug/tickets` | Take a ticket: `{ serviceId, customerName?, customerPhone?, whatsappConsent? }` (`whatsappConsent: true` is required with a number while notifications are on). Outside the branch's opening hours: `409` |
 | GET | `/tenants/:slug/tickets/:ticketId` | Ticket status, people ahead and estimated wait |
 | GET | `/tenants/:slug/board?branchId=` | Operator board: every active counter of the branch with the ticket it is handling (`current`, or `null` when free) and the branch's waiting line. Defaults to the operator's branch (for an admin, the first branch) |
 | GET | `/tenants/:slug/counters/:counterId` | Operator console: the counter's current ticket and the branch's waiting line |
@@ -90,8 +90,8 @@ Admin-only endpoints for configuring a tenant. Nothing is hard-deleted: branches
 | Method | Path | Description |
 | --- | --- | --- |
 | PATCH | `/tenants/:slug/admin/tenant` | Change the business `name` (the slug stays) |
-| GET / POST | `/tenants/:slug/admin/branches` | List (including inactive) / create `{ name, address? }` |
-| PATCH | `/tenants/:slug/admin/branches/:id` | Change `name`, `address` (empty clears it), `isActive`; the last active branch (`400`) and a branch with customers in today's line (`409`) can't be deactivated |
+| GET / POST | `/tenants/:slug/admin/branches` | List (including inactive) / create `{ name, address?, opensAt?, closesAt? }` |
+| PATCH | `/tenants/:slug/admin/branches/:id` | Change `name`, `address` (empty clears it), opening hours `opensAt` / `closesAt` (`"HH:MM"` in the tenant's timezone, `closesAt` is the last order and may be after midnight; both `null` for always open), `isActive`; the last active branch (`400`) and a branch with customers in today's line (`409`) can't be deactivated |
 | GET / POST | `/tenants/:slug/admin/services` | List (including inactive) / create `{ branchId, name, ticketPrefix, avgServiceMinutes }` |
 | PATCH | `/tenants/:slug/admin/services/:id` | Change `name`, `ticketPrefix` (new tickets only), `avgServiceMinutes`, `isActive` |
 | GET / POST | `/tenants/:slug/admin/counters` | List / create `{ branchId, name }` |

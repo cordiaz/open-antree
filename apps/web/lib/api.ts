@@ -1,6 +1,8 @@
 // Typed client for apps/api. On the server it calls the API directly; in the
 // browser it goes through the /api rewrite in next.config.ts.
 
+import type { OpeningHours } from "./labels";
+
 export type TicketStatus =
   | "waiting"
   | "called"
@@ -21,6 +23,9 @@ export type TenantOverview = {
     id: string;
     name: string;
     address: string | null;
+    // Null: always open. `open`: customers can take a ticket now.
+    hours: OpeningHours | null;
+    open: boolean;
     services: {
       id: string;
       name: string;
@@ -33,7 +38,12 @@ export type TenantOverview = {
 
 export type QueueBoard = {
   tenant: { slug: string; name: string };
-  branch: { id: string; name: string };
+  branch: {
+    id: string;
+    name: string;
+    hours: OpeningHours | null;
+    open: boolean;
+  };
   serviceDate: string;
   services: {
     id: string;
@@ -70,7 +80,8 @@ export type CounterConsole = {
 
 // Every counter of a branch with the ticket it is handling, and the line.
 export type OperatorBoard = {
-  branch: { id: string; name: string };
+  // `open`: customers can take tickets now (opening hours).
+  branch: { id: string; name: string; open: boolean };
   counters: {
     id: string;
     name: string;
@@ -144,6 +155,8 @@ export type ManagedBranch = {
   id: string;
   name: string;
   address: string | null;
+  opensAt: string | null;
+  closesAt: string | null;
   isActive: boolean;
 };
 
@@ -295,7 +308,13 @@ export function createApi(init: RequestInit = {}) {
       updateBranch: (
         slug: string,
         id: string,
-        body: Partial<{ name: string; address: string; isActive: boolean }>,
+        body: Partial<{
+          name: string;
+          address: string;
+          opensAt: string | null;
+          closesAt: string | null;
+          isActive: boolean;
+        }>,
       ) =>
         call<ManagedBranch>(`${tenantPath(slug)}/admin/branches/${id}`, {
           method: "PATCH",

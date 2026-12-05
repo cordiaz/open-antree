@@ -12,6 +12,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { TIME_OF_DAY } from '../queue/opening-hours.js';
 
 const NOT_BLANK = /\S/;
 const PREFIX = /^[A-Z]{1,4}$/;
@@ -34,6 +35,15 @@ export class CreateBranchDto {
   @IsString()
   @MaxLength(300)
   address?: string;
+
+  // Opening hours, "HH:MM"; set both, or null both for always open.
+  @IsOptional()
+  @Matches(TIME_OF_DAY, { message: 'opensAt must be HH:MM' })
+  opensAt?: string | null;
+
+  @IsOptional()
+  @Matches(TIME_OF_DAY, { message: 'closesAt must be HH:MM' })
+  closesAt?: string | null;
 }
 
 export class UpdateBranchDto {
@@ -48,6 +58,15 @@ export class UpdateBranchDto {
   @IsString()
   @MaxLength(300)
   address?: string;
+
+  // Opening hours, "HH:MM"; set both, or null both for always open.
+  @IsOptional()
+  @Matches(TIME_OF_DAY, { message: 'opensAt must be HH:MM' })
+  opensAt?: string | null;
+
+  @IsOptional()
+  @Matches(TIME_OF_DAY, { message: 'closesAt must be HH:MM' })
+  closesAt?: string | null;
 
   @IsOptional()
   @IsBoolean()
