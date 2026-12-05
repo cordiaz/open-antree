@@ -175,6 +175,7 @@ export class AdminService {
           name: dto.name.trim(),
           ticketPrefix: dto.ticketPrefix,
           avgServiceMinutes: dto.avgServiceMinutes,
+          sessionMinutes: dto.sessionMinutes ?? null,
         })
         .returning(serviceColumns),
       `Prefix ${dto.ticketPrefix} sudah dipakai layanan lain di cabang ini`,
@@ -188,6 +189,7 @@ export class AdminService {
       name: dto.name?.trim(),
       ticketPrefix: dto.ticketPrefix,
       avgServiceMinutes: dto.avgServiceMinutes,
+      sessionMinutes: dto.sessionMinutes,
       isActive: dto.isActive,
     });
     const [service] = await uniqueOr409(
@@ -435,6 +437,7 @@ const serviceColumns = {
   name: services.name,
   ticketPrefix: services.ticketPrefix,
   avgServiceMinutes: services.avgServiceMinutes,
+  sessionMinutes: services.sessionMinutes,
   isActive: services.isActive,
 };
 

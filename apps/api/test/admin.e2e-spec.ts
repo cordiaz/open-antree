@@ -302,9 +302,26 @@ describe('Admin management (e2e, real database)', () => {
       name: 'Haircut',
       ticketPrefix: 'A',
       avgServiceMinutes: 20,
+      sessionMinutes: null,
       isActive: true,
     });
     const serviceId = created.body.id;
+
+    // A fixed session length, e.g. an hour of table rental, can be cleared.
+    const timed = await a.admin
+      .patch(`${base}/${serviceId}`)
+      .send({ sessionMinutes: 60 })
+      .expect(200);
+    expect(timed.body.sessionMinutes).toBe(60);
+    await a.admin
+      .patch(`${base}/${serviceId}`)
+      .send({ sessionMinutes: 0 })
+      .expect(400);
+    const untimed = await a.admin
+      .patch(`${base}/${serviceId}`)
+      .send({ sessionMinutes: null })
+      .expect(200);
+    expect(untimed.body.sessionMinutes).toBeNull();
 
     // Validation and conflicts.
     await a.admin

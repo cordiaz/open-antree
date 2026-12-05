@@ -90,6 +90,8 @@ export type OperatorBoard = {
       code: string;
       status: TicketStatus;
       service: string;
+      // The service's fixed session length; the board counts it down.
+      sessionMinutes: number | null;
       calledAt: string | null;
       servedAt: string | null;
     } | null;
@@ -166,6 +168,8 @@ export type ManagedService = {
   name: string;
   ticketPrefix: string;
   avgServiceMinutes: number;
+  // Fixed session length (e.g. table rental); null: no limit.
+  sessionMinutes: number | null;
   isActive: boolean;
 };
 

@@ -365,6 +365,7 @@ describe('Queue (e2e, real database)', () => {
         branchId: north.id,
         name: 'Nails',
         ticketPrefix: 'N',
+        sessionMinutes: 60,
       })
       .returning();
     const [northCounter] = await db
@@ -413,6 +414,13 @@ describe('Queue (e2e, real database)', () => {
     await main.operator.post(`${tickets}/start`).expect(403);
     await main.operator.post(`${tickets}/skip`).expect(403);
     await northOperator.post(`${tickets}/start`).expect(200);
+    // The board carries the session length for its countdown.
+    const serving = await northOperator.get(`${base}/board`).expect(200);
+    expect(serving.body.counters[0].current).toMatchObject({
+      status: 'serving',
+      sessionMinutes: 60,
+    });
+    expect(serving.body.counters[0].current.servedAt).toBeTruthy();
     // Admins act on every branch.
     await main.admin.post(`${tickets}/complete`).expect(200);
   });

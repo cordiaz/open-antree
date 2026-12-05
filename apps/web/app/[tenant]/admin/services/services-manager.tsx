@@ -24,7 +24,7 @@ export function ServicesManager({
     <div className="space-y-6">
       <Card
         title="Tambah layanan"
-        description="Prefix dipakai untuk kode tiket, misalnya A → A001, A002."
+        description="Prefix dipakai untuk kode tiket, misalnya A → A001, A002. Rata-rata menit dipakai untuk estimasi waktu tunggu. Durasi sesi (opsional) untuk layanan berdurasi tetap, misalnya 60 untuk sewa meja 1 jam: papan operator menghitung mundur dan menandai yang lewat waktu."
       >
         <CreateServiceForm
           slug={slug}
@@ -80,6 +80,7 @@ function CreateServiceForm({
   const [name, setName] = useState("");
   const [prefix, setPrefix] = useState("");
   const [minutes, setMinutes] = useState("15");
+  const [session, setSession] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -94,11 +95,13 @@ function CreateServiceForm({
           name,
           ticketPrefix: prefix,
           avgServiceMinutes: Number(minutes),
+          sessionMinutes: session ? Number(session) : null,
         }),
       );
       setName("");
       setPrefix("");
       setMinutes("15");
+      setSession("");
     } catch (e) {
       if (!redirectToLoginIfUnauthorized(e)) setError(errorMessage(e));
     } finally {
@@ -107,11 +110,11 @@ function CreateServiceForm({
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[1fr_7rem_9rem_auto]">
+    <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[1fr_7rem_9rem_9rem_auto]">
       {branches.length > 1 && (
         <select
           aria-label="Cabang"
-          className={`${inputClass} sm:col-span-4`}
+          className={`${inputClass} sm:col-span-5`}
           value={branchId}
           onChange={(e) => setBranchId(e.target.value)}
         >
@@ -152,10 +155,21 @@ function CreateServiceForm({
         value={minutes}
         onChange={(e) => setMinutes(e.target.value)}
       />
+      <input
+        aria-label="Durasi sesi"
+        type="number"
+        min={1}
+        max={720}
+        placeholder="Sesi (opsional)"
+        title="Durasi tetap per pelanggan dalam menit, misalnya 60 untuk sewa 1 jam"
+        className={inputClass}
+        value={session}
+        onChange={(e) => setSession(e.target.value)}
+      />
       <Button type="submit" variant="primary" disabled={busy}>
         Tambah
       </Button>
-      {error && <p className="text-sm text-red-600 sm:col-span-4">{error}</p>}
+      {error && <p className="text-sm text-red-600 sm:col-span-5">{error}</p>}
     </form>
   );
 }
@@ -174,13 +188,15 @@ function ServiceRow({
   const [name, setName] = useState(service.name);
   const [prefix, setPrefix] = useState(service.ticketPrefix);
   const [minutes, setMinutes] = useState(String(service.avgServiceMinutes));
+  const [session, setSession] = useState(String(service.sessionMinutes ?? ""));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const dirty =
     name.trim() !== service.name ||
     prefix !== service.ticketPrefix ||
-    Number(minutes) !== service.avgServiceMinutes;
+    Number(minutes) !== service.avgServiceMinutes ||
+    session !== String(service.sessionMinutes ?? "");
 
   async function save(body: Parameters<typeof api.admin.updateService>[2]) {
     setBusy(true);
@@ -191,6 +207,7 @@ function ServiceRow({
       setName(updated.name);
       setPrefix(updated.ticketPrefix);
       setMinutes(String(updated.avgServiceMinutes));
+      setSession(String(updated.sessionMinutes ?? ""));
     } catch (e) {
       if (!redirectToLoginIfUnauthorized(e)) setError(errorMessage(e));
     } finally {
@@ -200,7 +217,7 @@ function ServiceRow({
 
   return (
     <div className="py-4">
-      <div className="grid items-center gap-3 sm:grid-cols-[1fr_7rem_9rem_auto_auto_auto]">
+      <div className="grid items-center gap-3 sm:grid-cols-[1fr_7rem_9rem_9rem_auto_auto_auto]">
         <input
           aria-label={`Nama layanan ${service.name}`}
           maxLength={100}
@@ -227,6 +244,19 @@ function ServiceRow({
           />
           <span className="text-xs text-slate-500">mnt</span>
         </div>
+        <div className="flex items-center gap-2">
+          <input
+            aria-label={`Durasi sesi ${service.name}`}
+            type="number"
+            min={1}
+            max={720}
+            placeholder="Sesi"
+            className={inputClass}
+            value={session}
+            onChange={(e) => setSession(e.target.value)}
+          />
+          <span className="text-xs text-slate-500">mnt</span>
+        </div>
         <ActiveBadge active={service.isActive} />
         <Button
           variant="primary"
@@ -236,6 +266,7 @@ function ServiceRow({
               name: name.trim(),
               ticketPrefix: prefix,
               avgServiceMinutes: Number(minutes),
+              sessionMinutes: session ? Number(session) : null,
             })
           }
         >

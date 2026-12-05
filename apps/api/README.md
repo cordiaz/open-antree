@@ -92,8 +92,8 @@ Admin-only endpoints for configuring a tenant. Nothing is hard-deleted: branches
 | PATCH | `/tenants/:slug/admin/tenant` | Change the business `name` (the slug stays) |
 | GET / POST | `/tenants/:slug/admin/branches` | List (including inactive) / create `{ name, address?, opensAt?, closesAt? }` |
 | PATCH | `/tenants/:slug/admin/branches/:id` | Change `name`, `address` (empty clears it), opening hours `opensAt` / `closesAt` (`"HH:MM"` in the tenant's timezone, `closesAt` is the last order and may be after midnight; both `null` for always open), `isActive`; the last active branch (`400`) and a branch with customers in today's line (`409`) can't be deactivated |
-| GET / POST | `/tenants/:slug/admin/services` | List (including inactive) / create `{ branchId, name, ticketPrefix, avgServiceMinutes }` |
-| PATCH | `/tenants/:slug/admin/services/:id` | Change `name`, `ticketPrefix` (new tickets only), `avgServiceMinutes`, `isActive` |
+| GET / POST | `/tenants/:slug/admin/services` | List (including inactive) / create `{ branchId, name, ticketPrefix, avgServiceMinutes, sessionMinutes? }`; `sessionMinutes` is a fixed session length (e.g. 60 for table rental) the operator board counts down |
+| PATCH | `/tenants/:slug/admin/services/:id` | Change `name`, `ticketPrefix` (new tickets only), `avgServiceMinutes`, `sessionMinutes` (`null` removes it), `isActive` |
 | GET / POST | `/tenants/:slug/admin/counters` | List / create `{ branchId, name }` |
 | PATCH | `/tenants/:slug/admin/counters/:id` | Change `name`, `isActive`; a counter handling a ticket can't be deactivated (`409`) |
 | GET / POST | `/tenants/:slug/admin/users` | List (never includes password hashes) / create `{ email, name, role, branchId, password }`; `branchId` is required for an operator and ignored for an admin |
