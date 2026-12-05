@@ -17,6 +17,43 @@ const NOT_BLANK = /\S/;
 const PREFIX = /^[A-Z]{1,4}$/;
 const PREFIX_MESSAGE = 'ticketPrefix must be 1-4 capital letters, e.g. A';
 
+export class UpdateTenantDto {
+  @IsString()
+  @Matches(NOT_BLANK, { message: 'name must not be empty' })
+  @MaxLength(100)
+  name: string;
+}
+
+export class CreateBranchDto {
+  @IsString()
+  @Matches(NOT_BLANK, { message: 'name must not be empty' })
+  @MaxLength(100)
+  name: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  address?: string;
+}
+
+export class UpdateBranchDto {
+  @IsOptional()
+  @IsString()
+  @Matches(NOT_BLANK, { message: 'name must not be empty' })
+  @MaxLength(100)
+  name?: string;
+
+  // An empty string clears it.
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  address?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+}
+
 export class CreateServiceDto {
   @IsUUID()
   branchId: string;

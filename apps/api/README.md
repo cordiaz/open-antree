@@ -85,10 +85,13 @@ data: {"type":"ticket.called","branchId":"…","ticketId":"…","at":"2026-11-02
 
 ## Admin management
 
-Admin-only endpoints for configuring a tenant. Nothing is hard-deleted: services and counters are referenced by ticket history, so they are deactivated instead (inactive items disappear from the customer and operator pages).
+Admin-only endpoints for configuring a tenant. Nothing is hard-deleted: branches, services and counters are referenced by ticket history, so they are deactivated instead (inactive items disappear from the customer and operator pages).
 
 | Method | Path | Description |
 | --- | --- | --- |
+| PATCH | `/tenants/:slug/admin/tenant` | Change the business `name` (the slug stays) |
+| GET / POST | `/tenants/:slug/admin/branches` | List (including inactive) / create `{ name, address? }` |
+| PATCH | `/tenants/:slug/admin/branches/:id` | Change `name`, `address` (empty clears it), `isActive`; the last active branch (`400`) and a branch with customers in today's line (`409`) can't be deactivated |
 | GET / POST | `/tenants/:slug/admin/services` | List (including inactive) / create `{ branchId, name, ticketPrefix, avgServiceMinutes }` |
 | PATCH | `/tenants/:slug/admin/services/:id` | Change `name`, `ticketPrefix` (new tickets only), `avgServiceMinutes`, `isActive` |
 | GET / POST | `/tenants/:slug/admin/counters` | List / create `{ branchId, name }` |
@@ -96,7 +99,7 @@ Admin-only endpoints for configuring a tenant. Nothing is hard-deleted: services
 | GET / POST | `/tenants/:slug/admin/users` | List (never includes password hashes) / create `{ email, name, role, branchId, password }`; `branchId` is required for an operator and ignored for an admin |
 | PATCH | `/tenants/:slug/admin/users/:id` | Change `name`, `role`, `branchId`, `isActive`, `password`; becoming an operator needs a branch, becoming an admin clears it |
 
-- Duplicate prefixes, counter names (per branch) and emails (per tenant) return `409`.
+- Duplicate branch names (per tenant), prefixes, counter names (per branch) and emails (per tenant) return `409`.
 - An admin can't deactivate or demote their own account, so a tenant always keeps an active admin.
 - Setting a password or deactivating a user ends all of that user's sessions (an admin changing their own password keeps the current one).
 

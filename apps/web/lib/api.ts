@@ -140,6 +140,13 @@ export type AuthUser = {
   tenant: { id: string; slug: string; name: string };
 };
 
+export type ManagedBranch = {
+  id: string;
+  name: string;
+  address: string | null;
+  isActive: boolean;
+};
+
 export type ManagedService = {
   id: string;
   branchId: string;
@@ -214,7 +221,10 @@ export function createApi(init: RequestInit = {}) {
 
   return {
     tenant: (slug: string) => call<TenantOverview>(tenantPath(slug)),
-    queue: (slug: string) => call<QueueBoard>(`${tenantPath(slug)}/queue`),
+    queue: (slug: string, branchId?: string) =>
+      call<QueueBoard>(
+        `${tenantPath(slug)}/queue${branchId ? `?branchId=${branchId}` : ""}`,
+      ),
     stats: (slug: string) => call<BranchStats>(`${tenantPath(slug)}/stats`),
     ticket: (slug: string, ticketId: string) =>
       call<Ticket>(`${tenantPath(slug)}/tickets/${ticketId}`),
@@ -270,6 +280,27 @@ export function createApi(init: RequestInit = {}) {
         const search = params.size ? `?${params}` : "";
         return call<Report>(`${tenantPath(slug)}/admin/reports${search}`);
       },
+      updateTenant: (slug: string, body: { name: string }) =>
+        call<{ name: string }>(`${tenantPath(slug)}/admin/tenant`, {
+          method: "PATCH",
+          body: JSON.stringify(body),
+        }),
+      branches: (slug: string) =>
+        call<ManagedBranch[]>(`${tenantPath(slug)}/admin/branches`),
+      createBranch: (slug: string, body: { name: string; address?: string }) =>
+        call<ManagedBranch>(`${tenantPath(slug)}/admin/branches`, {
+          method: "POST",
+          body: JSON.stringify(body),
+        }),
+      updateBranch: (
+        slug: string,
+        id: string,
+        body: Partial<{ name: string; address: string; isActive: boolean }>,
+      ) =>
+        call<ManagedBranch>(`${tenantPath(slug)}/admin/branches/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify(body),
+        }),
       services: (slug: string) =>
         call<ManagedService[]>(`${tenantPath(slug)}/admin/services`),
       createService: (

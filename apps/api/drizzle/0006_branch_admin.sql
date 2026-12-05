@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "branches_tenant_name_uq" ON "branches" USING btree ("tenant_id","name");

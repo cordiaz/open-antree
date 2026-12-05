@@ -46,7 +46,10 @@ export const branches = pgTable(
     isActive: boolean('is_active').notNull().default(true),
     createdAt: createdAt(),
   },
-  (t) => [index('branches_tenant_id_idx').on(t.tenantId)],
+  (t) => [
+    index('branches_tenant_id_idx').on(t.tenantId),
+    uniqueIndex('branches_tenant_name_uq').on(t.tenantId, t.name),
+  ],
 );
 
 export const services = pgTable(
