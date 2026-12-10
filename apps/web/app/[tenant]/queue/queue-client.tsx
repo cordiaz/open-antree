@@ -245,7 +245,14 @@ export function QueueClient({
                     {retentionDays === 1
                       ? "dalam 1 hari"
                       : `setelah ${retentionDays} hari`}
-                    .
+                    .{" "}
+                    <a
+                      href="/privacy"
+                      target="_blank"
+                      className="text-blue-600 hover:underline"
+                    >
+                      Kebijakan privasi
+                    </a>
                   </span>
                 </label>
               )}
