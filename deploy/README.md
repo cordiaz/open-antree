@@ -90,7 +90,7 @@ Both are optional and configured in `/etc/open-antree/ops.env` (copy `ops.env.ex
 | Site | 5 minutes / 10 minutes | `HEALTH_PING_URL` | the public `/api/health` fails (DNS, Caddy, certificate, API, database, Redis), the disk is fuller than `DISK_MAX_PERCENT`, or pings stop because the server is down |
 | Backup | 1 day / 2 hours | `BACKUP_PING_URL` | the nightly backup or its upload fails, or doesn't run |
 
-Then enable the health check: `sudo cp /srv/open-antree/deploy/systemd/open-antree-healthcheck.* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now open-antree-healthcheck.timer`. Test with `sudo systemctl start open-antree-healthcheck && journalctl -u open-antree-healthcheck -n 5`.
+Then enable the health check: `sudo systemctl enable --now open-antree-healthcheck.timer` (`deploy.sh` installs the unit files). Test with `sudo systemctl start open-antree-healthcheck && journalctl -u open-antree-healthcheck -n 5`.
 
 **Off-server copies** use [rclone](https://rclone.org) (`sudo apt install rclone`), which supports Google Drive, Backblaze B2, S3 and many more. Create the remote into the file the services use:
 
@@ -110,7 +110,7 @@ After merging to `main`:
 cd /srv/open-antree && sudo ./deploy/deploy.sh
 ```
 
-It resets the checkout to `origin/main`, installs, builds both apps, applies migrations and restarts the services. `BRANCH=<name>` deploys another branch. Settings changes only need `sudo systemctl restart open-antree-api open-antree-web`, except `API_URL`, which the web build reads.
+It resets the checkout to `origin/main`, installs, builds both apps, applies migrations, installs systemd units that changed in `deploy/systemd/` (new ones are not enabled) and restarts the services. `BRANCH=<name>` deploys another branch. Settings changes only need `sudo systemctl restart open-antree-api open-antree-web`, except `API_URL`, which the web build reads.
 
 ## Operations
 
