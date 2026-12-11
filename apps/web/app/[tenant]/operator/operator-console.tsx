@@ -6,6 +6,7 @@ import { statusLabel } from "@/lib/labels";
 import { redirectToLoginIfUnauthorized } from "@/lib/session-client";
 import { useLiveData } from "@/lib/use-queue-events";
 import { LiveIndicator } from "../live-indicator";
+import { useVoiceCall, VoiceToggle } from "./voice-call";
 
 export function OperatorConsole({
   slug,
@@ -27,6 +28,7 @@ export function OperatorConsole({
   } = useLiveData(slug, fetchConsole, initialConsole);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const voice = useVoiceCall();
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
@@ -47,6 +49,8 @@ export function OperatorConsole({
       const { ticket } = await api.callNext(slug, counterId);
       if (!ticket) {
         setMessage("Tidak ada antrian yang menunggu.");
+      } else {
+        voice.announce(ticket.code, ticket.counter ?? data.counter.name);
       }
     });
 
@@ -57,6 +61,9 @@ export function OperatorConsole({
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <section className="rounded-2xl bg-white p-8 shadow-sm lg:col-span-2">
+        <div className="mb-6 flex justify-end">
+          <VoiceToggle voice={voice} />
+        </div>
         <p className="text-center text-sm font-medium uppercase tracking-wider text-slate-500">
           {current ? statusLabel[current.status] : "Tidak ada yang dilayani"}
         </p>
@@ -66,6 +73,17 @@ export function OperatorConsole({
         <p className="mt-4 text-center text-slate-500">
           {current?.service.name ?? " "}
         </p>
+        {current?.status === "called" && voice.enabled && (
+          <p className="mt-2 text-center">
+            <button
+              type="button"
+              onClick={() => voice.announce(current.code, data.counter.name)}
+              className="text-sm font-medium text-blue-600 hover:underline"
+            >
+              🔊 Ulangi panggilan
+            </button>
+          </p>
+        )}
 
         <div className="mt-8 grid gap-3 sm:grid-cols-2">
           {!current && (
