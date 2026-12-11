@@ -23,8 +23,9 @@ const password = process.env.USER_PASSWORD;
 
 // Lowercase words joined by single hyphens, as it appears in URLs.
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-// The web app forwards /api/* to the API, so /api can't be a tenant.
-const RESERVED = new Set(['api']);
+// The web app forwards /api/* to the API, and /privacy is its own page, so
+// neither can be a tenant.
+const RESERVED = new Set(['api', 'privacy']);
 
 const validTimezone = (timezone: string) => {
   try {

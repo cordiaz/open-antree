@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { connection } from "next/server";
 
 // The tenant the demo buttons open. Defaults to the seed's tenant outside
@@ -74,6 +75,12 @@ export default async function HomePage() {
             description="Siapkan notifikasi pelanggan melalui WhatsApp."
           />
         </div>
+
+        <footer className="mt-16 text-sm text-slate-500">
+          <Link href="/privacy" className="hover:underline">
+            Kebijakan privasi
+          </Link>
+        </footer>
       </section>
     </main>
   );

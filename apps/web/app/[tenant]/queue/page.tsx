@@ -102,6 +102,11 @@ export default async function QueuePage({
             </div>
           )}
         </div>
+        <p className="mt-4 text-center text-xs text-slate-500">
+          <Link href="/privacy" className="hover:underline">
+            Kebijakan privasi
+          </Link>
+        </p>
       </div>
     </main>
   );

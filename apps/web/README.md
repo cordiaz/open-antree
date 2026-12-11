@@ -17,6 +17,7 @@ Open http://localhost:3000. With the demo seed (`pnpm --filter api db:seed`) the
 | Path | For | Description |
 | --- | --- | --- |
 | `/` | Everyone | Landing page. Its demo buttons open `DEMO_TENANT` (default `salon-mawar` in development; hidden in production unless set) |
+| `/privacy` | Everyone | Privacy policy. Shows `CUSTOMER_DATA_RETENTION_DAYS`, and `PRIVACY_OPERATOR` / `PRIVACY_CONTACT` when set |
 | `/[tenant]/queue` | Customers | With several branches, pick a branch first (`?branch=` links straight to one, e.g. from a QR code at that location; a returning customer is pointed to their ticket's branch). Pick a service, take a ticket, follow its status (ticket is remembered in the browser); optionally leave a WhatsApp number (with a consent checkbox) when the API has notifications on |
 | `/[tenant]/login` | Staff | Login for operators and admins; returns to the page that asked for it |
 | `/[tenant]/operator` | Operators, admins | Board of every counter in a branch (free, called or busy, with how long; for services with a session length a countdown that turns orange 5 minutes before the end and red with two beeps when it runs over) beside the waiting line; call, start, skip and complete from one screen. An operator sees only their own branch; an admin picks one with `?branch=`. `?counter=` opens one counter's screen |
