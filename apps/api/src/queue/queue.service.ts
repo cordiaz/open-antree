@@ -24,6 +24,11 @@ import {
 import { CallNextDto, CreateTicketDto } from './dto.js';
 import { formatHours, hoursOf, isOpen, zoneLabel } from './opening-hours.js';
 import { serviceDateFor, ticketCode } from './service-date.js';
+import {
+  estimateWaitMinutes,
+  remainingMinutes,
+  serviceMinutes,
+} from './wait-estimate.js';
 
 type Tenant = typeof tenants.$inferSelect;
 type Ticket = typeof tickets.$inferSelect;
@@ -152,7 +157,7 @@ export class QueueService {
     const branch = await this.findBranch(tenant.id, branchId);
 
     const serviceDate = serviceDateFor(tenant.timezone);
-    const [serviceRows, openTickets] = await Promise.all([
+    const [serviceRows, openTickets, waitMinutes] = await Promise.all([
       this.db
         .select()
         .from(services)
@@ -177,6 +182,8 @@ export class QueueService {
           ),
         )
         .orderBy(asc(tickets.number)),
+      // A new ticket of any service waits behind the whole branch's line.
+      this.estimateWait(branch.id, serviceDate),
     ]);
 
     return {
@@ -200,8 +207,7 @@ export class QueueService {
             .filter((t) => ACTIVE_STATUSES.includes(t.status))
             .map(({ code, status, counter }) => ({ code, status, counter })),
           waiting,
-          // Rough estimate: everyone waiting for this service, one at a time.
-          estimatedWaitMinutes: waiting * service.avgServiceMinutes,
+          estimatedWaitMinutes: waitMinutes,
         };
       }),
     };
@@ -733,6 +739,58 @@ export class QueueService {
     return ticket;
   }
 
+  // Minutes until a counter of the branch takes the next ticket: for a new
+  // ticket by default, or for a waiting ticket (only those before it count).
+  // Every active counter takes from the whole branch's line, as callNext does.
+  private async estimateWait(
+    branchId: string,
+    serviceDate: string,
+    before?: Pick<Ticket, 'createdAt' | 'number'>,
+  ) {
+    const [[{ count }], open] = await Promise.all([
+      this.db
+        .select({ count: sql<number>`count(*)`.mapWith(Number) })
+        .from(counters)
+        .where(
+          and(eq(counters.branchId, branchId), eq(counters.isActive, true)),
+        ),
+      this.db
+        .select({
+          status: tickets.status,
+          number: tickets.number,
+          createdAt: tickets.createdAt,
+          servedAt: tickets.servedAt,
+          avgServiceMinutes: services.avgServiceMinutes,
+          sessionMinutes: services.sessionMinutes,
+        })
+        .from(tickets)
+        .innerJoin(services, eq(services.id, tickets.serviceId))
+        .where(
+          and(
+            eq(tickets.branchId, branchId),
+            eq(tickets.serviceDate, serviceDate),
+            inArray(tickets.status, ['waiting', ...ACTIVE_STATUSES]),
+          ),
+        )
+        .orderBy(asc(tickets.createdAt), asc(tickets.number)),
+    ]);
+    const now = new Date();
+    const isAhead = (t: (typeof open)[number]) =>
+      !before ||
+      t.createdAt < before.createdAt ||
+      (t.createdAt.getTime() === before.createdAt.getTime() &&
+        t.number < before.number);
+    return estimateWaitMinutes({
+      counters: count,
+      busy: open
+        .filter((t) => ACTIVE_STATUSES.includes(t.status))
+        .map((t) => remainingMinutes(serviceMinutes(t), t.servedAt, now)),
+      ahead: open
+        .filter((t) => t.status === 'waiting' && isAhead(t))
+        .map(serviceMinutes),
+    });
+  }
+
   private async findCounter(tenantId: string, counterId: string) {
     const [counter] = await this.db
       .select()
@@ -751,12 +809,9 @@ export class QueueService {
   }
 
   private async describeTicket(ticket: Ticket) {
-    const [[service], [counter], [{ ahead }]] = await Promise.all([
+    const [[service], [counter], [{ ahead }], waitMinutes] = await Promise.all([
       this.db
-        .select({
-          name: services.name,
-          avgServiceMinutes: services.avgServiceMinutes,
-        })
+        .select({ name: services.name })
         .from(services)
         .where(eq(services.id, ticket.serviceId)),
       ticket.counterId
@@ -779,6 +834,9 @@ export class QueueService {
               ),
             )
         : Promise.resolve([{ ahead: 0 }]),
+      ticket.status === 'waiting'
+        ? this.estimateWait(ticket.branchId, ticket.serviceDate, ticket)
+        : Promise.resolve(0),
     ]);
 
     return {
@@ -789,7 +847,7 @@ export class QueueService {
       service: { id: ticket.serviceId, name: service.name },
       counter: counter?.name ?? null,
       ahead,
-      estimatedWaitMinutes: ahead * service.avgServiceMinutes,
+      estimatedWaitMinutes: waitMinutes,
       // Masked number WhatsApp updates go to, so customers can spot a typo.
       whatsapp: ticket.customerPhone ? maskPhone(ticket.customerPhone) : null,
       createdAt: ticket.createdAt,
