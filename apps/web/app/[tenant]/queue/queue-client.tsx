@@ -6,6 +6,7 @@ import { formatHours, formatMinutes, statusLabel } from "@/lib/labels";
 import { usePolling } from "@/lib/use-polling";
 import { FALLBACK_POLL_MS, useQueueEvents } from "@/lib/use-queue-events";
 import { LiveIndicator } from "../live-indicator";
+import { useCallAlert } from "./call-alert";
 export const FINISHED: Ticket["status"][] = ["completed", "skipped", "cancelled"];
 
 // The customer's ticket id is kept in localStorage so a refresh keeps it.
@@ -73,6 +74,7 @@ export function QueueClient({
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const { soundReady, enableSound } = useCallAlert(ticket);
 
   // Restore and keep refreshing the customer's own ticket.
   useEffect(() => {
@@ -116,6 +118,8 @@ export function QueueClient({
       setError("Centang persetujuan untuk menerima notifikasi WhatsApp");
       return;
     }
+    // While the tap still counts, so the call can ring later.
+    enableSound();
     setSubmitting(true);
     setError(null);
     try {
@@ -158,6 +162,8 @@ export function QueueClient({
           ticket={ticket}
           onStartOver={startOver}
           finished={FINISHED.includes(ticket.status)}
+          soundReady={soundReady}
+          onEnableSound={enableSound}
         />
       ) : !queue.branch.open && queue.branch.hours ? (
         <div className="mt-8 rounded-xl bg-amber-50 px-4 py-5 text-center text-amber-900">
@@ -299,10 +305,14 @@ function TicketCard({
   ticket,
   finished,
   onStartOver,
+  soundReady,
+  onEnableSound,
 }: {
   ticket: Ticket;
   finished: boolean;
   onStartOver: () => void;
+  soundReady: boolean;
+  onEnableSound: () => void;
 }) {
   const called = ticket.status === "called";
   return (
@@ -311,6 +321,11 @@ function TicketCard({
         called ? "bg-blue-600 text-white" : "bg-slate-50"
       }`}
     >
+      {called && (
+        <p className="mb-3 animate-bounce text-lg font-bold">
+          🔔 Giliran Anda!
+        </p>
+      )}
       <p className={`text-sm ${called ? "text-blue-100" : "text-slate-500"}`}>
         Nomor antrian Anda · {ticket.service.name}
       </p>
@@ -326,6 +341,21 @@ function TicketCard({
           {formatMinutes(ticket.estimatedWaitMinutes)}
         </p>
       )}
+      {ticket.status === "waiting" &&
+        (soundReady ? (
+          <p className="mt-4 rounded-lg bg-white px-3 py-2 text-xs leading-5 text-slate-600">
+            🔔 HP Anda akan berbunyi saat nomor ini dipanggil. Biarkan halaman
+            ini tetap terbuka.
+          </p>
+        ) : (
+          <button
+            type="button"
+            onClick={onEnableSound}
+            className="mt-4 w-full rounded-lg border border-blue-200 bg-white px-4 py-2.5 text-sm font-semibold text-blue-700 hover:bg-blue-50"
+          >
+            🔔 Bunyikan HP saat nomor saya dipanggil
+          </button>
+        ))}
       {ticket.whatsapp && !finished && (
         <p
           className={`mt-3 text-xs ${called ? "text-blue-100" : "text-slate-500"}`}
