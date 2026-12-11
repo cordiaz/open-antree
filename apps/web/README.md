@@ -23,6 +23,7 @@ Open http://localhost:3000. With the demo seed (`pnpm --filter api db:seed`) the
 | `/[tenant]/operator` | Operators, admins | Board of every counter in a branch (free, called or busy, with how long; for services with a session length a countdown that turns orange 5 minutes before the end and red with two beeps when it runs over) beside the waiting line; call, start, skip and complete from one screen. An operator sees only their own branch; an admin picks one with `?branch=`. `?counter=` opens one counter's screen |
 | `/[tenant]/admin` | Admins | Today's numbers for the branch and business details |
 | `/[tenant]/admin/branches` | Admins | Rename the business; add branches, edit name / address / ticket hours (opening time to last order), activate or deactivate |
+| `/[tenant]/admin/branches/[branchId]/poster` | Admins | Printable A4 poster with a QR code to the branch's queue page (the plain queue link when the business has one branch). Uses `WEB_ORIGIN` for the link |
 | `/[tenant]/admin/services` | Admins | Add services, edit name / prefix / average minutes / session length, activate or deactivate |
 | `/[tenant]/admin/counters` | Admins | Add, rename, activate or deactivate counters |
 | `/[tenant]/admin/users` | Admins | Add staff accounts, change name / role / an operator's branch, reset passwords, activate or deactivate |

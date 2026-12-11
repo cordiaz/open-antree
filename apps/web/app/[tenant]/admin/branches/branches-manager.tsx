@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, type ManagedBranch } from "@/lib/api";
@@ -292,6 +293,12 @@ function BranchRow({
         ) : (
           <span className="text-slate-400">(kosong: buka 24 jam)</span>
         )}
+        <Link
+          href={`/${slug}/admin/branches/${branch.id}/poster`}
+          className="ml-auto font-medium text-blue-600 hover:underline"
+        >
+          Poster QR
+        </Link>
       </div>
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
     </div>
