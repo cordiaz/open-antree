@@ -24,8 +24,8 @@ export default async function AdminLayout({
   }
 
   return (
-    <main className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
+    <main className="min-h-screen bg-slate-50 print:bg-white">
+      <header className="border-b border-slate-200 bg-white print:hidden">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 pt-5">
           <div>
             <p className="text-sm font-semibold text-blue-600">
@@ -49,7 +49,7 @@ export default async function AdminLayout({
         <AdminNav slug={slug} />
       </header>
 
-      <div className="mx-auto max-w-7xl px-6 py-8">{children}</div>
+      <div className="mx-auto max-w-7xl px-6 py-8 print:p-0">{children}</div>
     </main>
   );
 }
