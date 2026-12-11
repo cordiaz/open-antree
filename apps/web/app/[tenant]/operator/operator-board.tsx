@@ -6,6 +6,7 @@ import { api, type OperatorBoard as Board } from "@/lib/api";
 import { redirectToLoginIfUnauthorized } from "@/lib/session-client";
 import { useLiveData } from "@/lib/use-queue-events";
 import { LiveIndicator } from "../live-indicator";
+import { useVoiceCall, VoiceToggle } from "./voice-call";
 
 type Counter = Board["counters"][number];
 
@@ -33,6 +34,7 @@ export function OperatorBoard({
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const now = useNow();
+  const voice = useVoiceCall();
 
   async function run(key: string, action: () => Promise<unknown>) {
     setBusy(key);
@@ -53,6 +55,8 @@ export function OperatorBoard({
       const { ticket } = await api.callNext(slug, counter.id);
       if (!ticket) {
         setMessage("Tidak ada antrian yang menunggu.");
+      } else {
+        voice.announce(ticket.code, ticket.counter ?? counter.name);
       }
     });
   const transition = (
@@ -111,6 +115,10 @@ export function OperatorBoard({
           </p>
         </div>
 
+        <div className="mt-3">
+          <VoiceToggle voice={voice} />
+        </div>
+
         {(message ?? pollError) && (
           <p className="mt-3 rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">
             {message ?? pollError}
@@ -134,6 +142,11 @@ export function OperatorBoard({
               lineEmpty={data.waiting.length === 0}
               onCallNext={() => callNext(counter)}
               onTransition={(action) => transition(counter, action)}
+              onRepeatCall={
+                voice.enabled && counter.current?.status === "called"
+                  ? () => voice.announce(counter.current!.code, counter.name)
+                  : undefined
+              }
             />
           ))}
         </div>
@@ -209,6 +222,7 @@ function CounterCard({
   lineEmpty,
   onCallNext,
   onTransition,
+  onRepeatCall,
 }: {
   slug: string;
   counter: Counter;
@@ -217,6 +231,8 @@ function CounterCard({
   lineEmpty: boolean;
   onCallNext: () => void;
   onTransition: (action: "start" | "complete" | "skip") => void;
+  // Announce the call again; only while called with voice calls on.
+  onRepeatCall?: () => void;
 }) {
   const ticket = counter.current;
   const timer = now === null ? null : session(ticket, now);
@@ -251,6 +267,15 @@ function CounterCard({
               {ticket.service}
               {now !== null && <> · {since(ticket, now)}</>}
             </p>
+            {onRepeatCall && (
+              <button
+                type="button"
+                onClick={onRepeatCall}
+                className="mt-1 text-sm font-medium text-blue-600 hover:underline"
+              >
+                🔊 Ulangi panggilan
+              </button>
+            )}
           </>
         ) : (
           <p className="pt-2 text-sm text-slate-500">
