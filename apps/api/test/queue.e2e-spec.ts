@@ -170,6 +170,8 @@ describe('Queue (e2e, real database)', () => {
     expect(first.body.code).toBe('A001');
     expect(first.body.status).toBe('waiting');
     expect(first.body.ahead).toBe(0);
+    // Both counters are free.
+    expect(first.body.estimatedWaitMinutes).toBe(0);
 
     const burst = await Promise.all(
       Array.from({ length: 10 }, () => takeTicket(main, main.haircutId)),
@@ -189,14 +191,17 @@ describe('Queue (e2e, real database)', () => {
 
     const last = burst.find((r) => r.body.code === 'A011')!;
     expect(last.body.ahead).toBe(10);
-    expect(last.body.estimatedWaitMinutes).toBe(100);
   });
 
   it('shows the public queue board', async () => {
     const { body } = await api().get(`/tenants/${main.slug}/queue`).expect(200);
     const haircut = body.services.find((s: any) => s.ticketPrefix === 'A');
     expect(haircut.waiting).toBe(11);
-    expect(haircut.estimatedWaitMinutes).toBe(110);
+    // Two counters share the branch's line: eleven 10-minute haircuts and a
+    // 60-minute coloring, so a new ticket waits for the first counter at 60.
+    expect(haircut.estimatedWaitMinutes).toBe(60);
+    const coloring = body.services.find((s: any) => s.ticketPrefix === 'B');
+    expect(coloring.estimatedWaitMinutes).toBe(60);
     expect(haircut.nowServing).toEqual([]);
   });
 

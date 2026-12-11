@@ -24,7 +24,7 @@ export function ServicesManager({
     <div className="space-y-6">
       <Card
         title="Tambah layanan"
-        description="Prefix dipakai untuk kode tiket, misalnya A → A001, A002. Rata-rata menit dipakai untuk estimasi waktu tunggu. Durasi sesi (opsional) untuk layanan berdurasi tetap, misalnya 60 untuk sewa meja 1 jam: papan operator menghitung mundur dan menandai yang lewat waktu."
+        description="Prefix dipakai untuk kode tiket, misalnya A → A001, A002. Rata-rata menit dipakai untuk estimasi waktu tunggu, dibagi ke semua loket aktif di cabang. Durasi sesi (opsional) untuk layanan berdurasi tetap, misalnya 60 untuk sewa meja 1 jam: papan operator menghitung mundur dan menandai yang lewat waktu, dan estimasi memakai durasi ini."
       >
         <CreateServiceForm
           slug={slug}
