@@ -1,0 +1,84 @@
+# Checks every push and pull request: formatting, lint, types, unit tests,
+# API end-to-end tests against real PostgreSQL and Redis, and both builds.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch replaces the run still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # Same images as docker-compose.yml.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: antree
+          POSTGRES_PASSWORD: antree
+          POSTGRES_DB: antree
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U antree -d antree"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgres://antree:antree@localhost:5432/antree
+      REDIS_URL: redis://localhost:6379
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # pnpm version from packageManager in package.json.
+      - uses: pnpm/action-setup@v5
+
+      # Same Node major as production.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Format
+        run: pnpm --filter api format:check
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Migrate database
+        run: pnpm --filter api db:migrate
+
+      - name: End-to-end tests
+        run: pnpm --filter api test:e2e
+
+      - name: Build
+        run: pnpm build
